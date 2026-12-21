@@ -11,10 +11,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/mail"
-	"nova/internal/catalog"
-	"os"
-	"path/filepath"
+
+	"nova/source/internal/catalog"
+
 	"strings"
 	"sync"
 	"time"
@@ -29,10 +28,11 @@ type Local struct {
 	History []Report
 }
 type State struct {
+	Role, Build                         string
 	Keywords, Drivers, Tools, Manifests int
 
 	Mode                                                    string
-	Running, Watching                                       bool
+	Running                                                 bool
 	Progress                                                int
 	Message, Warning, Key, Expiry                           string
 	Log                                                     []string
@@ -42,6 +42,7 @@ type State struct {
 	Version, Files, Devices, Games, Trusted, Code, Firmware int
 }
 type App struct {
+	journal   *journalMark
 	connected bool
 	sync.Mutex
 	host, secret, path string
@@ -50,9 +51,9 @@ type App struct {
 	state              State
 	rules              catalog.Rules
 	cancel             context.CancelFunc
-	stop               chan struct{}
-	protect            func([]byte, bool) ([]byte, error)
-	run                func(*Scan)
+
+	protect func([]byte, bool) ([]byte, error)
+	run     func(*Scan)
 }
 
 func random(n int) string {
@@ -64,20 +65,7 @@ func random(n int) string {
 }
 func (a *App) load() {
 	a.rules = catalog.Builtin
-	b, e := os.ReadFile(a.path)
-	if os.IsNotExist(e) {
-		return
-	}
-	if e == nil {
-		b, e = a.protect(b, false)
-	}
-	var l Local
-	if e != nil || json.Unmarshal(b, &l) != nil {
-		a.state.Warning = "Не удалось прочитать локальную историю. Хранилище защищено от перезаписи."
-		a.path = ""
-		return
-	}
-	a.local = l
+	l := a.local
 	if len(l.Packet) > 0 {
 		r, _, e := catalog.Verify(l.Packet, l.Key, 1, time.Now())
 		if e != nil {
@@ -88,29 +76,7 @@ func (a *App) load() {
 	}
 }
 func (a *App) persist(l Local) error {
-	if a.path == "" {
-		return errors.New("локальное хранилище недоступно")
-	}
-	b, e := json.Marshal(l)
-	if e == nil {
-		b, e = a.protect(b, true)
-	}
-	if e != nil {
-		return errors.New("не удалось защитить хранилище")
-	}
-	tmp, e := os.CreateTemp(filepath.Dir(a.path), "nova-*")
-	if e != nil {
-		return errors.New("нет доступа к каталогу")
-	}
-	defer os.Remove(tmp.Name())
-	_, e = tmp.Write(b)
-	if e == nil {
-		e = tmp.Sync()
-	}
-	ce := tmp.Close()
-	if e != nil || ce != nil || os.Rename(tmp.Name(), a.path) != nil {
-		return errors.New("не удалось сохранить данные")
-	}
+	// CONFLICT: the old DPAPI store wrote to the player profile. Session RAM only.
 	a.local = l
 	return nil
 }
@@ -141,13 +107,16 @@ func (a *App) update(b []byte, key string) error {
 	return nil
 }
 func (a *App) start(q Request) error {
-	if !q.Consent || !(q.Mode == "game" || q.Mode == "dma" || q.Mode == "web") || (q.Days != 1 && q.Days != 7 && q.Days != 30) || q.Watch && q.After || (q.Watch || q.After) && q.Mode != "game" {
+	if (analystOnly || role == "admin") || q.BrowserHistory || q.Cross {
+		return errors.New("Режим недоступен")
+	}
+	if !q.Consent || !(q.Mode == "game" || q.Mode == "dma") || (q.Days != 1 && q.Days != 7 && q.Days != 30) || q.Watch || q.After {
 		return errors.New("проверьте режим, период и согласие")
 	}
 	if err := q.validateExtra(); err != nil {
 		return err
 	}
-	if (q.Deep || q.Cross) && q.Mode != "game" {
+	if (q.Memory || q.Drives || q.Deep || q.Cross || q.BrowserHistory || q.MailConsent) && q.Mode != "game" {
 		return errors.New("недопустимый режим")
 	}
 	if q.FirmwareHash != "" {
@@ -155,20 +124,8 @@ func (a *App) start(q Request) error {
 			return errors.New("неверный хеш образа")
 		}
 	}
-	if q.Email != "" {
-		addresses := strings.Split(q.Email, ",")
-		if len(addresses) > 5 {
-			return errors.New("не более пяти адресов")
-		}
-		for i, x := range addresses {
-			x = strings.TrimSpace(x)
-			addresses[i] = x
-			p, e := mail.ParseAddress(x)
-			if q.Mode != "web" || !q.MailConsent || e != nil || p.Address != x || len(x) > 254 {
-				return errors.New("проверьте адрес и согласие на включение в отчёт")
-			}
-		}
-		q.Email = strings.Join(addresses, ", ")
+	if q.Email != "" || q.MailConsent {
+		return errors.New("Адреса в отчёте отключены")
 	}
 	if a.rules.Version > 1 {
 		if _, _, e := catalog.Verify(a.local.Packet, a.local.Key, 1, time.Now()); e != nil {
@@ -179,10 +136,10 @@ func (a *App) start(q Request) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
-	a.stop = make(chan struct{})
+
 	a.state.Mode = q.Mode
 	a.state.Running = true
-	a.state.Watching = q.Watch
+
 	a.state.Progress = 1
 	a.state.Message = "Подготовка"
 	a.state.Result = nil
@@ -191,19 +148,22 @@ func (a *App) start(q Request) error {
 	if q.Mode == "dma" {
 		scope = "Текущее оборудование"
 	} else if q.Mode == "game" {
-		if q.After {
-			scope += " · после игры"
-		} else if q.Watch {
-			scope += " · наблюдение"
-		} else {
-			scope += " · снимок"
+		scope += " · автоматическая проверка"
+		if q.Drives {
+			scope += " · локальные диски"
 		}
 	}
-	s := &Scan{req: q, ctx: ctx, rules: a.rules, stopWatch: a.stop, r: Report{Start: now(), Scope: scope, ID: random(8), Mode: q.Mode, Version: a.rules.Version, Email: q.Email}}
+	s := &Scan{req: q, ctx: ctx, rules: a.rules, r: Report{Start: now(), Scope: scope, ID: random(8), Mode: q.Mode, Version: a.rules.Version, Email: q.Email}}
 	if a.rules.Version > 1 {
 		s.r.Publisher = a.local.Key
 	}
-	if q.Mode == "game" && q.After {
+	if q.Mode == "game" && q.Journal {
+		s.priorUSN = a.journal
+	}
+	if s.deepGame() {
+		s.priorRegistry = priorCounts(a.local.History, time.Now(), q.Days)
+	}
+	if q.Mode == "game" {
 		for _, r := range a.local.History {
 			if r.Mode == "game" && !r.Cancelled && len(r.Modules) > 0 && near(s.r.Start, r.End, time.Duration(q.Days)*24*time.Hour) {
 				s.old = append(s.old, r)
@@ -212,8 +172,11 @@ func (a *App) start(q Request) error {
 	}
 	if q.Mode == "dma" {
 		for _, past := range a.local.History {
-			if past.Mode == "dma" && len(past.Devices) > 0 && !past.Cancelled {
-				s.previous = past.Devices
+			if past.Mode == "dma" && past.Complete && len(past.Devices) > 0 && !past.Cancelled {
+				s.previous = append([]Device(nil), past.Devices...)
+				for j := range s.previous {
+					s.previous[j].Fingerprint = fingerprint(s.previous[j])
+				}
 				s.previousBoard = past.Board
 				break
 			}
@@ -222,11 +185,8 @@ func (a *App) start(q Request) error {
 	s.notify = func(m string, p int) {
 		a.Lock()
 		defer a.Unlock()
-		a.state.Progress = p
+		a.state.Progress = max(p, a.state.Progress)
 		a.state.Message = m
-		if p >= 50 {
-			a.state.Watching = false
-		}
 		a.state.Log = append(a.state.Log, now()+"  "+m)
 		if len(a.state.Log) > 12 {
 			a.state.Log = a.state.Log[1:]
@@ -240,12 +200,18 @@ func (a *App) start(q Request) error {
 			}
 			a.Lock()
 			defer a.Unlock()
-			s.r.finish(ctx.Err() != nil)
-			a.state.Result = &s.r
+			s.safeFinish(ctx.Err() != nil)
+
+			// Keep the report independent from Scan, which holds transient paths and events.
+			report := s.r
+			a.state.Result = &report
 			a.state.Running = false
-			a.state.Watching = false
+
 			a.state.Progress = 100
 			if q.Save {
+				if !s.r.Cancelled && s.currentUSN != nil {
+					a.journal = s.currentUSN
+				}
 				l := a.local
 				l.History = append([]Report{s.r}, l.History...)
 				if len(l.History) > 15 {
@@ -257,9 +223,7 @@ func (a *App) start(q Request) error {
 			}
 		}()
 		s.step("Согласие получено", 3)
-		if q.Cross {
-			s.r.Scope += " · сопоставление загрузок"
-		}
+
 		if q.Deep {
 			s.r.Scope += " · расширенный поиск"
 		}
@@ -275,13 +239,26 @@ func (a *App) start(q Request) error {
 			}
 			s.selected()
 		}
-		a.run(s)
+		if !s.collect("Основной сбор", func() { a.run(s) }) {
+			return
+		}
 		if q.Mode == "game" && ctx.Err() == nil {
-			s.investigations()
-			s.fallbackRuns()
+			s.collect("История модулей", s.traceModules)
+			s.liveOrigins()
+			s.collect("Сверка файлов", s.reconcileArtifacts)
+			s.collect("Связи программ", s.investigations)
+			s.collect("История запусков", s.fallbackRuns)
+			s.collect("Локальная сверка", s.localLinks)
+			if s.deepGame() {
+				s.cleanerContext()
+			}
+		}
+		if s.driverLog != nil && ctx.Err() == nil {
+			s.driverHistory(*s.driverLog)
 		}
 		if q.Mode == "dma" {
 			s.compareBoard(s.previousBoard)
+			s.compareSlots()
 		}
 		if ctx.Err() == nil {
 			s.step("Сопоставление доказательств", 98)
@@ -291,7 +268,7 @@ func (a *App) start(q Request) error {
 }
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "same-origin")
 	if r.Host != a.host {
@@ -299,7 +276,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		typ, ok := map[string]string{"/": "text/html", "/ui.css": "text/css", "/ui.js": "text/javascript", "/nova.svg": "image/svg+xml"}[r.URL.Path]
+		typ, ok := map[string]string{"/": "text/html", "/ui.css": "text/css", "/ui.js": "text/javascript", "/nova.svg": "image/svg+xml", "/inter.ttf": "font/ttf", "/bold.ttf": "font/ttf"}[r.URL.Path]
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -326,12 +303,35 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.connected = true
 	a.seen = time.Now()
 	w.Header().Set("Content-Type", "application/json")
+	if (analystOnly || role == "admin") && r.URL.Path == "/inspect" {
+		b, err := io.ReadAll(io.LimitReader(r.Body, reportLimit+1))
+		report, validation := importReport(b)
+		if err != nil || validation != nil {
+			w.WriteHeader(400)
+			json.NewEncoder(w).Encode(map[string]string{"error": errInput.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(report)
+		return
+	}
+	if (analystOnly || role == "admin") && r.URL.Path != "/ping" && r.URL.Path != "/state" {
+		http.Error(w, "read only", 403)
+		return
+	}
+	if r.URL.Path == "/export" {
+		a.sendReport(w, r)
+		return
+	}
 	var e error
-	if a.state.Running && r.URL.Path != "/state" && r.URL.Path != "/ping" && r.URL.Path != "/cancel" && r.URL.Path != "/finish" {
+	if a.state.Running && r.URL.Path != "/state" && r.URL.Path != "/ping" && r.URL.Path != "/cancel" {
 		e = errors.New("уже идёт проверка")
 	} else {
 		switch r.URL.Path {
 		case "/start":
+			if analystOnly {
+				http.Error(w, "read only", 403)
+				return
+			}
 			var q Request
 			if json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&q) != nil {
 				e = errors.New("проверьте данные")
@@ -341,16 +341,12 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "/cancel":
 			if a.state.Running {
 				a.cancel()
-				a.state.Watching = false
-			}
-		case "/finish":
-			if a.state.Watching {
-				close(a.stop)
-				a.state.Watching = false
+
 			}
 		case "/clear":
 			l := a.local
 			l.History = nil
+			a.journal = nil
 			e = a.persist(l)
 			if e == nil {
 				a.state.Result = nil
@@ -376,7 +372,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := a.state
-	out.History = a.local.History
+	out.Role = role
+	out.Build = build
+	out.History = nil
 	out.Domains = a.rules.Domains
 	out.Key = a.local.Key
 	out.Version = a.rules.Version
@@ -384,7 +382,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out.Tools = len(a.rules.Tools)
 	out.Manifests = len(a.rules.Manifests)
 	out.Games = len(a.rules.Games)
-	out.Devices = len(a.rules.Devices)
+	out.Devices = len(a.rules.Devices) + len(a.rules.DeviceProfiles)
 	out.Expiry = a.rules.Expires
 	out.Keywords = len(a.rules.Keywords)
 	out.Drivers = len(a.rules.Drivers)

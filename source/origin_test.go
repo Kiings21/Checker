@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +23,8 @@ func TestHostProjectionFromZone(t *testing.T) {
 }
 func TestObservedUnload(t *testing.T) {
 	s := sample()
-	s.req.Watch = true
+	s.req.Mode = "game"
+	s.req.Memory = true
 	first := map[string]string{"lab.dll": h, "game.exe": gameHash}
 	last := map[string]string{"game.exe": gameHash}
 	s.compareFrames("1", now(), first, true)
@@ -55,7 +56,8 @@ func TestKeywordOnlyDownload(t *testing.T) {
 	}
 	s := sample()
 	s.rules = catalog.Builtin
-	s.req.Mode = "web"
+	s.req.Mode = "game"
+	s.req.BrowserHistory = true
 	s.downloadNames(s.ctx, db, "Chromium", time.Now().Add(-time.Hour).UnixMicro())
 	b, _ := json.Marshal(s.r)
 	v := string(b)

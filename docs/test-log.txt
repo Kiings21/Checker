@@ -1,0 +1,654 @@
+go version go1.27.5 linux/amd64
+=== RUN   TestHistory
+--- PASS: TestHistory (0.04s)
+=== RUN   TestMissingHistory
+--- PASS: TestMissingHistory (0.00s)
+=== RUN   TestSignedFrameRoundTrip
+=== RUN   TestSignedFrameRoundTrip/valid
+=== RUN   TestSignedFrameRoundTrip/no-publisher
+=== RUN   TestSignedFrameRoundTrip/expired
+=== RUN   TestSignedFrameRoundTrip/partial
+=== RUN   TestSignedFrameRoundTrip/pid
+=== RUN   TestSignedFrameRoundTrip/one
+=== RUN   TestSignedFrameRoundTrip/other-build
+=== RUN   TestSignedFrameRoundTrip/unmatched
+=== RUN   TestSignedFrameRoundTrip/trusted
+=== RUN   TestSignedFrameRoundTrip/equal-time
+=== RUN   TestSignedFrameRoundTrip/changed
+=== RUN   TestSignedFrameRoundTrip/cancel
+=== RUN   TestSignedFrameRoundTrip/edited-file
+=== RUN   TestSignedFrameRoundTrip/edited-game
+=== RUN   TestSignedFrameRoundTrip/invalid-mode
+=== RUN   TestSignedFrameRoundTrip/old
+--- PASS: TestSignedFrameRoundTrip (0.10s)
+    --- PASS: TestSignedFrameRoundTrip/valid (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/no-publisher (0.00s)
+    --- PASS: TestSignedFrameRoundTrip/expired (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/partial (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/pid (0.00s)
+    --- PASS: TestSignedFrameRoundTrip/one (0.00s)
+    --- PASS: TestSignedFrameRoundTrip/other-build (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/unmatched (0.00s)
+    --- PASS: TestSignedFrameRoundTrip/trusted (0.00s)
+    --- PASS: TestSignedFrameRoundTrip/equal-time (0.00s)
+    --- PASS: TestSignedFrameRoundTrip/changed (0.00s)
+    --- PASS: TestSignedFrameRoundTrip/cancel (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/edited-file (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/edited-game (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/invalid-mode (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/old (0.01s)
+=== RUN   TestPCIBurstAndSharedContainer
+--- PASS: TestPCIBurstAndSharedContainer (0.00s)
+=== RUN   TestLocalNoDuplicateOrPartial
+--- PASS: TestLocalNoDuplicateOrPartial (0.00s)
+=== RUN   TestDecision
+--- PASS: TestDecision (0.00s)
+=== RUN   TestPE
+--- PASS: TestPE (0.00s)
+=== RUN   TestAntiCleaner
+--- PASS: TestAntiCleaner (0.00s)
+=== RUN   TestTimeCorrelation
+--- PASS: TestTimeCorrelation (0.00s)
+=== RUN   TestConsent
+--- PASS: TestConsent (0.00s)
+=== RUN   TestIPC
+--- PASS: TestIPC (0.00s)
+=== RUN   TestOfflineUpdate
+--- PASS: TestOfflineUpdate (0.01s)
+=== RUN   TestSyntheticMetrics
+    core_test.go:171: files TP=3 FP=0 TN=5 FN=2 Recall=0.600 Precision=1.000 F1=0.750 FPR=0.000
+    core_test.go:171: events TP=3 FP=0 TN=5 FN=2 Recall=0.600 Precision=1.000 F1=0.750 FPR=0.000
+    core_test.go:171: devices TP=2 FP=1 TN=3 FN=2 Recall=0.500 Precision=0.667 F1=0.571 FPR=0.250
+    core_test.go:171: domains TP=4 FP=0 TN=6 FN=0 Recall=1.000 Precision=1.000 F1=1.000 FPR=0.000
+--- PASS: TestSyntheticMetrics (0.00s)
+=== RUN   TestNoSyntheticRules
+--- PASS: TestNoSyntheticRules (0.00s)
+=== RUN   TestLocalCrashBoundaries
+=== RUN   TestLocalCrashBoundaries/audit
+=== RUN   TestLocalCrashBoundaries/recycle
+=== RUN   TestLocalCrashBoundaries/alert
+=== RUN   TestLocalCrashBoundaries/both
+=== RUN   TestLocalCrashBoundaries/ambiguous
+=== RUN   TestLocalCrashBoundaries/before
+=== RUN   TestLocalCrashBoundaries/late
+=== RUN   TestLocalCrashBoundaries/wrong-directory
+=== RUN   TestLocalCrashBoundaries/trusted
+=== RUN   TestLocalCrashBoundaries/two-crashes
+=== RUN   TestLocalCrashBoundaries/cancel
+=== RUN   TestLocalCrashBoundaries/cut
+=== RUN   TestLocalCrashBoundaries/missing
+=== RUN   TestLocalCrashBoundaries/stale
+=== RUN   TestLocalCrashBoundaries/wronggame
+=== RUN   TestLocalCrashBoundaries/duplicate
+=== RUN   TestLocalCrashBoundaries/clock
+--- PASS: TestLocalCrashBoundaries (0.08s)
+    --- PASS: TestLocalCrashBoundaries/audit (0.01s)
+    --- PASS: TestLocalCrashBoundaries/recycle (0.01s)
+    --- PASS: TestLocalCrashBoundaries/alert (0.01s)
+    --- PASS: TestLocalCrashBoundaries/both (0.01s)
+    --- PASS: TestLocalCrashBoundaries/ambiguous (0.00s)
+    --- PASS: TestLocalCrashBoundaries/before (0.00s)
+    --- PASS: TestLocalCrashBoundaries/late (0.00s)
+    --- PASS: TestLocalCrashBoundaries/wrong-directory (0.00s)
+    --- PASS: TestLocalCrashBoundaries/trusted (0.00s)
+    --- PASS: TestLocalCrashBoundaries/two-crashes (0.00s)
+    --- PASS: TestLocalCrashBoundaries/cancel (0.01s)
+    --- PASS: TestLocalCrashBoundaries/cut (0.00s)
+    --- PASS: TestLocalCrashBoundaries/missing (0.00s)
+    --- PASS: TestLocalCrashBoundaries/stale (0.00s)
+    --- PASS: TestLocalCrashBoundaries/wronggame (0.00s)
+    --- PASS: TestLocalCrashBoundaries/duplicate (0.01s)
+    --- PASS: TestLocalCrashBoundaries/clock (0.00s)
+=== RUN   TestLocalLiveNeedsDistinctObservations
+--- PASS: TestLocalLiveNeedsDistinctObservations (0.01s)
+=== RUN   TestSecurityWindowPair
+--- PASS: TestSecurityWindowPair (0.00s)
+=== RUN   TestPCAActivityNoAttribution
+--- PASS: TestPCAActivityNoAttribution (0.00s)
+=== RUN   TestReportRetainsRCBuild
+--- PASS: TestReportRetainsRCBuild (0.01s)
+=== RUN   TestLocalCollectorBounds
+--- PASS: TestLocalCollectorBounds (0.00s)
+=== RUN   TestJournalReferences
+--- PASS: TestJournalReferences (0.00s)
+=== RUN   TestHostProjectionFromZone
+--- PASS: TestHostProjectionFromZone (0.00s)
+=== RUN   TestObservedUnload
+--- PASS: TestObservedUnload (0.00s)
+=== RUN   TestKeywordOnlyDownload
+--- PASS: TestKeywordOnlyDownload (0.02s)
+=== RUN   TestUIHarness
+    preview_linux_test.go:17: requires Playwright integration runner
+--- SKIP: TestUIHarness (0.00s)
+=== RUN   TestAppBootstrap
+--- PASS: TestAppBootstrap (0.03s)
+=== RUN   TestAdminCannotCollect
+--- PASS: TestAdminCannotCollect (0.00s)
+=== RUN   TestHostile
+--- PASS: TestHostile (0.08s)
+=== RUN   TestNoLegacyVerdict
+--- PASS: TestNoLegacyVerdict (0.00s)
+=== RUN   TestHistoryPairs
+--- PASS: TestHistoryPairs (0.22s)
+=== RUN   TestCollectionRecovery
+--- PASS: TestCollectionRecovery (0.00s)
+=== RUN   TestRecentStartsAndIsolation
+--- PASS: TestRecentStartsAndIsolation (0.00s)
+=== RUN   TestLiveSessionWrongPID
+--- PASS: TestLiveSessionWrongPID (0.00s)
+=== RUN   TestOnlyLauncherAndMissingEvents
+--- PASS: TestOnlyLauncherAndMissingEvents (0.00s)
+=== RUN   TestCrossDownloadRenamedAndPrivacy
+--- PASS: TestCrossDownloadRenamedAndPrivacy (0.02s)
+=== RUN   TestRegistryTermsAreContext
+--- PASS: TestRegistryTermsAreContext (0.00s)
+=== RUN   TestRot13AndFileTime
+--- PASS: TestRot13AndFileTime (0.00s)
+=== RUN   TestUTF16Strings
+--- PASS: TestUTF16Strings (0.00s)
+=== RUN   TestKeywordTraces
+--- PASS: TestKeywordTraces (0.00s)
+=== RUN   TestRegistryGaps
+--- PASS: TestRegistryGaps (0.00s)
+=== RUN   TestDriverTraces
+--- PASS: TestDriverTraces (0.00s)
+=== RUN   TestDMAHeuristics
+--- PASS: TestDMAHeuristics (0.00s)
+=== RUN   TestKeywordCatalogRules
+--- PASS: TestKeywordCatalogRules (0.00s)
+=== RUN   TestReportTransport
+--- PASS: TestReportTransport (0.07s)
+=== RUN   TestCleanAndUnavailable
+=== RUN   TestCleanAndUnavailable/DMA
+=== RUN   TestCleanAndUnavailable/Live
+=== RUN   TestCleanAndUnavailable/After
+=== RUN   TestCleanAndUnavailable/Stop
+=== RUN   TestCleanAndUnavailable/noPCI
+=== RUN   TestCleanAndUnavailable/noGame
+=== RUN   TestCleanAndUnavailable/noHistory
+--- PASS: TestCleanAndUnavailable (0.00s)
+    --- PASS: TestCleanAndUnavailable/DMA (0.00s)
+    --- PASS: TestCleanAndUnavailable/Live (0.00s)
+    --- PASS: TestCleanAndUnavailable/After (0.00s)
+    --- PASS: TestCleanAndUnavailable/Stop (0.00s)
+    --- PASS: TestCleanAndUnavailable/noPCI (0.00s)
+    --- PASS: TestCleanAndUnavailable/noGame (0.00s)
+    --- PASS: TestCleanAndUnavailable/noHistory (0.00s)
+=== RUN   TestDMASignals
+--- PASS: TestDMASignals (0.00s)
+=== RUN   TestChainVariants
+--- PASS: TestChainVariants (0.00s)
+=== RUN   TestDefenderCorroboration
+--- PASS: TestDefenderCorroboration (0.00s)
+=== RUN   TestModifiedWrapperAndWorkers
+--- PASS: TestModifiedWrapperAndWorkers (0.00s)
+=== RUN   TestSavedThenRemoved
+--- PASS: TestSavedThenRemoved (0.00s)
+=== RUN   TestReplaceSamePath
+--- PASS: TestReplaceSamePath (0.00s)
+=== RUN   TestEvidenceCap
+--- PASS: TestEvidenceCap (0.00s)
+=== RUN   TestDownloadModuleWithoutCatalog
+--- PASS: TestDownloadModuleWithoutCatalog (0.00s)
+=== RUN   Test31OnlyTwoModes
+--- PASS: Test31OnlyTwoModes (0.00s)
+=== RUN   Test31Names
+--- PASS: Test31Names (0.00s)
+=== RUN   Test31Removal
+=== RUN   Test31Removal/self
+=== RUN   Test31Removal/thread
+=== RUN   Test31Removal/updater
+=== RUN   Test31Removal/trusted
+=== RUN   Test31Removal/copy
+=== RUN   Test31Removal/bad_hash
+=== RUN   Test31Removal/order
+=== RUN   Test31Removal/late
+=== RUN   Test31Removal/different_game
+=== RUN   Test31Removal/other_user
+=== RUN   Test31Removal/read_only
+=== RUN   Test31Removal/metadata
+=== RUN   Test31Removal/short
+=== RUN   Test31Removal/post-exit
+=== RUN   Test31Removal/expired_post-exit
+=== RUN   Test31Removal/reused_name
+--- PASS: Test31Removal (0.01s)
+    --- PASS: Test31Removal/self (0.00s)
+    --- PASS: Test31Removal/thread (0.00s)
+    --- PASS: Test31Removal/updater (0.00s)
+    --- PASS: Test31Removal/trusted (0.00s)
+    --- PASS: Test31Removal/copy (0.00s)
+    --- PASS: Test31Removal/bad_hash (0.00s)
+    --- PASS: Test31Removal/order (0.00s)
+    --- PASS: Test31Removal/late (0.00s)
+    --- PASS: Test31Removal/different_game (0.00s)
+    --- PASS: Test31Removal/other_user (0.00s)
+    --- PASS: Test31Removal/read_only (0.00s)
+    --- PASS: Test31Removal/metadata (0.00s)
+    --- PASS: Test31Removal/short (0.00s)
+    --- PASS: Test31Removal/post-exit (0.00s)
+    --- PASS: Test31Removal/expired_post-exit (0.00s)
+    --- PASS: Test31Removal/reused_name (0.00s)
+=== RUN   Test31DeleteIndex
+--- PASS: Test31DeleteIndex (0.00s)
+=== RUN   Test31ConcurrentBrowserOptions
+--- PASS: Test31ConcurrentBrowserOptions (0.07s)
+=== RUN   Test31CIMNotComplete
+--- PASS: Test31CIMNotComplete (0.00s)
+=== RUN   Test31BeforeStart
+--- PASS: Test31BeforeStart (0.00s)
+=== RUN   Test31NoConfirmationAfterExit
+--- PASS: Test31NoConfirmationAfterExit (0.00s)
+=== RUN   Test31Slots
+--- PASS: Test31Slots (0.00s)
+=== RUN   Test32Snapshots
+=== RUN   Test32Snapshots/missing
+=== RUN   Test32Snapshots/one_unavailable
+=== RUN   Test32Snapshots/empty
+=== RUN   Test32Snapshots/small_drift
+=== RUN   Test32Snapshots/threshold
+=== RUN   Test32Snapshots/two_drops
+--- PASS: Test32Snapshots (0.00s)
+    --- PASS: Test32Snapshots/missing (0.00s)
+    --- PASS: Test32Snapshots/one_unavailable (0.00s)
+    --- PASS: Test32Snapshots/empty (0.00s)
+    --- PASS: Test32Snapshots/small_drift (0.00s)
+    --- PASS: Test32Snapshots/threshold (0.00s)
+    --- PASS: Test32Snapshots/two_drops (0.00s)
+=== RUN   Test32Previous
+--- PASS: Test32Previous (0.00s)
+=== RUN   Test32OptOut
+--- PASS: Test32OptOut (0.00s)
+=== RUN   Test32RegLink
+=== RUN   Test32RegLink/thread
+=== RUN   Test32RegLink/write
+=== RUN   Test32RegLink/read
+=== RUN   Test32RegLink/unknown_hash
+=== RUN   Test32RegLink/trusted
+=== RUN   Test32RegLink/no_process
+=== RUN   Test32RegLink/wrong_target
+=== RUN   Test32RegLink/wrong_source
+=== RUN   Test32RegLink/other_account
+=== RUN   Test32RegLink/before
+=== RUN   Test32RegLink/record_order
+=== RUN   Test32RegLink/late
+=== RUN   Test32RegLink/different_path
+=== RUN   Test32RegLink/different_instance
+=== RUN   Test32RegLink/separate_actors
+=== RUN   Test32RegLink/spaced
+=== RUN   Test32RegLink/one_family
+=== RUN   Test32RegLink/two_roots
+=== RUN   Test32RegLink/only_values
+=== RUN   Test32RegLink/after_exit_contact
+=== RUN   Test32RegLink/duplicate
+--- PASS: Test32RegLink (0.03s)
+    --- PASS: Test32RegLink/thread (0.00s)
+    --- PASS: Test32RegLink/write (0.00s)
+    --- PASS: Test32RegLink/read (0.00s)
+    --- PASS: Test32RegLink/unknown_hash (0.00s)
+    --- PASS: Test32RegLink/trusted (0.00s)
+    --- PASS: Test32RegLink/no_process (0.00s)
+    --- PASS: Test32RegLink/wrong_target (0.00s)
+    --- PASS: Test32RegLink/wrong_source (0.00s)
+    --- PASS: Test32RegLink/other_account (0.00s)
+    --- PASS: Test32RegLink/before (0.00s)
+    --- PASS: Test32RegLink/record_order (0.00s)
+    --- PASS: Test32RegLink/late (0.00s)
+    --- PASS: Test32RegLink/different_path (0.00s)
+    --- PASS: Test32RegLink/different_instance (0.00s)
+    --- PASS: Test32RegLink/separate_actors (0.00s)
+    --- PASS: Test32RegLink/spaced (0.00s)
+    --- PASS: Test32RegLink/one_family (0.00s)
+    --- PASS: Test32RegLink/two_roots (0.00s)
+    --- PASS: Test32RegLink/only_values (0.00s)
+    --- PASS: Test32RegLink/after_exit_contact (0.00s)
+    --- PASS: Test32RegLink/duplicate (0.00s)
+=== RUN   Test32InvalidEvents
+--- PASS: Test32InvalidEvents (0.00s)
+=== RUN   Test32CrossSession
+=== RUN   Test32CrossSession/renamed
+=== RUN   Test32CrossSession/same_name
+=== RUN   Test32CrossSession/different_hash
+=== RUN   Test32CrossSession/trusted
+=== RUN   Test32CrossSession/read
+=== RUN   Test32CrossSession/other_user
+=== RUN   Test32CrossSession/same_process
+=== RUN   Test32CrossSession/same_game
+=== RUN   Test32CrossSession/overlap
+=== RUN   Test32CrossSession/disabled
+--- PASS: Test32CrossSession (0.01s)
+    --- PASS: Test32CrossSession/renamed (0.00s)
+    --- PASS: Test32CrossSession/same_name (0.00s)
+    --- PASS: Test32CrossSession/different_hash (0.00s)
+    --- PASS: Test32CrossSession/trusted (0.00s)
+    --- PASS: Test32CrossSession/read (0.00s)
+    --- PASS: Test32CrossSession/other_user (0.00s)
+    --- PASS: Test32CrossSession/same_process (0.00s)
+    --- PASS: Test32CrossSession/same_game (0.00s)
+    --- PASS: Test32CrossSession/overlap (0.00s)
+    --- PASS: Test32CrossSession/disabled (0.00s)
+=== RUN   Test32SinglePCA
+=== RUN   Test32SinglePCA/own
+=== RUN   Test32SinglePCA/different_path
+=== RUN   Test32SinglePCA/not_PCA
+=== RUN   Test32SinglePCA/missing_hash
+=== RUN   Test32SinglePCA/late
+=== RUN   Test32SinglePCA/wrong_actor
+=== RUN   Test32SinglePCA/no_game
+--- PASS: Test32SinglePCA (0.00s)
+    --- PASS: Test32SinglePCA/own (0.00s)
+    --- PASS: Test32SinglePCA/different_path (0.00s)
+    --- PASS: Test32SinglePCA/not_PCA (0.00s)
+    --- PASS: Test32SinglePCA/missing_hash (0.00s)
+    --- PASS: Test32SinglePCA/late (0.00s)
+    --- PASS: Test32SinglePCA/wrong_actor (0.00s)
+    --- PASS: Test32SinglePCA/no_game (0.00s)
+=== RUN   Test33AutomaticLifecycle
+=== RUN   Test33AutomaticLifecycle/late
+=== RUN   Test33AutomaticLifecycle/early
+=== RUN   Test33AutomaticLifecycle/all
+=== RUN   Test33AutomaticLifecycle/launcher
+--- PASS: Test33AutomaticLifecycle (0.00s)
+    --- PASS: Test33AutomaticLifecycle/late (0.00s)
+    --- PASS: Test33AutomaticLifecycle/early (0.00s)
+    --- PASS: Test33AutomaticLifecycle/all (0.00s)
+    --- PASS: Test33AutomaticLifecycle/launcher (0.00s)
+=== RUN   Test33PartialAndDenied
+--- PASS: Test33PartialAndDenied (0.00s)
+=== RUN   Test33DisabledOrCancelled
+--- PASS: Test33DisabledOrCancelled (0.00s)
+=== RUN   Test33Coverage44
+--- PASS: Test33Coverage44 (0.00s)
+=== RUN   Test33BrowserEmptyHash
+--- PASS: Test33BrowserEmptyHash (0.01s)
+=== RUN   Test33VolumePriorityAndBounds
+--- PASS: Test33VolumePriorityAndBounds (0.00s)
+=== RUN   Test33LateGameSeparateBudget
+--- PASS: Test33LateGameSeparateBudget (0.00s)
+=== RUN   Test33CodeJoin
+--- PASS: Test33CodeJoin (0.00s)
+=== RUN   Test33TimedDeletion
+--- PASS: Test33TimedDeletion (0.00s)
+=== RUN   Test34Coverage
+--- PASS: Test34Coverage (0.00s)
+=== RUN   Test34Lifecycle
+=== RUN   Test34Lifecycle/linked
+=== RUN   Test34Lifecycle/same
+=== RUN   Test34Lifecycle/CCleaner
+=== RUN   Test34Lifecycle/overlay
+=== RUN   Test34Lifecycle/update
+=== RUN   Test34Lifecycle/copy
+=== RUN   Test34Lifecycle/ambiguous
+=== RUN   Test34Lifecycle/partial
+=== RUN   Test34Lifecycle/clock
+=== RUN   Test34Lifecycle/duplicate
+--- PASS: Test34Lifecycle (0.00s)
+    --- PASS: Test34Lifecycle/linked (0.00s)
+    --- PASS: Test34Lifecycle/same (0.00s)
+    --- PASS: Test34Lifecycle/CCleaner (0.00s)
+    --- PASS: Test34Lifecycle/overlay (0.00s)
+    --- PASS: Test34Lifecycle/update (0.00s)
+    --- PASS: Test34Lifecycle/copy (0.00s)
+    --- PASS: Test34Lifecycle/ambiguous (0.00s)
+    --- PASS: Test34Lifecycle/partial (0.00s)
+    --- PASS: Test34Lifecycle/clock (0.00s)
+    --- PASS: Test34Lifecycle/duplicate (0.00s)
+=== RUN   Test34Burst
+--- PASS: Test34Burst (0.00s)
+=== RUN   Test34JournalContinuity
+--- PASS: Test34JournalContinuity (0.00s)
+=== RUN   Test34Stores
+--- PASS: Test34Stores (0.00s)
+=== RUN   Test34Hardware
+--- PASS: Test34Hardware (0.00s)
+=== RUN   Test34Profiles
+--- PASS: Test34Profiles (0.00s)
+=== RUN   Test34PFShortLayout
+--- PASS: Test34PFShortLayout (0.00s)
+=== RUN   Test34Privacy
+--- PASS: Test34Privacy (0.00s)
+=== RUN   Test34MalformedJournal
+--- PASS: Test34MalformedJournal (0.00s)
+=== RUN   Test34Limits
+--- PASS: Test34Limits (0.00s)
+=== RUN   Test35Explanation
+--- PASS: Test35Explanation (0.00s)
+=== RUN   Test35ArchiveInLiveGame
+--- PASS: Test35ArchiveInLiveGame (0.00s)
+=== RUN   Test35IndependentRemoval
+=== RUN   Test35IndependentRemoval/ok
+=== RUN   Test35IndependentRemoval/trusted
+=== RUN   Test35IndependentRemoval/off
+=== RUN   Test35IndependentRemoval/access
+=== RUN   Test35IndependentRemoval/other
+=== RUN   Test35IndependentRemoval/stale
+=== RUN   Test35IndependentRemoval/name
+=== RUN   Test35IndependentRemoval/copy
+=== RUN   Test35IndependentRemoval/same
+=== RUN   Test35IndependentRemoval/duplicate
+=== RUN   Test35IndependentRemoval/noHelper
+=== RUN   Test35IndependentRemoval/future
+=== RUN   Test35IndependentRemoval/noRegistry
+=== RUN   Test35IndependentRemoval/cleaner
+=== RUN   Test35IndependentRemoval/archive
+=== RUN   Test35IndependentRemoval/oldArchive
+--- PASS: Test35IndependentRemoval (0.01s)
+    --- PASS: Test35IndependentRemoval/ok (0.00s)
+    --- PASS: Test35IndependentRemoval/trusted (0.00s)
+    --- PASS: Test35IndependentRemoval/off (0.00s)
+    --- PASS: Test35IndependentRemoval/access (0.00s)
+    --- PASS: Test35IndependentRemoval/other (0.00s)
+    --- PASS: Test35IndependentRemoval/stale (0.00s)
+    --- PASS: Test35IndependentRemoval/name (0.00s)
+    --- PASS: Test35IndependentRemoval/copy (0.00s)
+    --- PASS: Test35IndependentRemoval/same (0.00s)
+    --- PASS: Test35IndependentRemoval/duplicate (0.00s)
+    --- PASS: Test35IndependentRemoval/noHelper (0.00s)
+    --- PASS: Test35IndependentRemoval/future (0.00s)
+    --- PASS: Test35IndependentRemoval/noRegistry (0.00s)
+    --- PASS: Test35IndependentRemoval/cleaner (0.00s)
+    --- PASS: Test35IndependentRemoval/archive (0.00s)
+    --- PASS: Test35IndependentRemoval/oldArchive (0.00s)
+=== RUN   Test36PeriodAndSelectedRun
+=== RUN   Test36PeriodAndSelectedRun/old
+=== RUN   Test36PeriodAndSelectedRun/current
+=== RUN   Test36PeriodAndSelectedRun/otherUser
+=== RUN   Test36PeriodAndSelectedRun/duplicate
+=== RUN   Test36PeriodAndSelectedRun/late
+=== RUN   Test36PeriodAndSelectedRun/badTime
+=== RUN   Test36PeriodAndSelectedRun/future
+=== RUN   Test36PeriodAndSelectedRun/unknown
+=== RUN   Test36PeriodAndSelectedRun/noPublisher
+=== RUN   Test36PeriodAndSelectedRun/noHash
+--- PASS: Test36PeriodAndSelectedRun (0.06s)
+    --- PASS: Test36PeriodAndSelectedRun/old (0.00s)
+    --- PASS: Test36PeriodAndSelectedRun/current (0.01s)
+    --- PASS: Test36PeriodAndSelectedRun/otherUser (0.00s)
+    --- PASS: Test36PeriodAndSelectedRun/duplicate (0.01s)
+    --- PASS: Test36PeriodAndSelectedRun/late (0.02s)
+    --- PASS: Test36PeriodAndSelectedRun/badTime (0.00s)
+    --- PASS: Test36PeriodAndSelectedRun/future (0.01s)
+    --- PASS: Test36PeriodAndSelectedRun/unknown (0.00s)
+    --- PASS: Test36PeriodAndSelectedRun/noPublisher (0.01s)
+    --- PASS: Test36PeriodAndSelectedRun/noHash (0.01s)
+=== RUN   Test36ContextOnly
+--- PASS: Test36ContextOnly (0.00s)
+=== RUN   Test36LiveOrigin
+=== RUN   Test36LiveOrigin/match
+=== RUN   Test36LiveOrigin/overlay
+=== RUN   Test36LiveOrigin/access
+=== RUN   Test36LiveOrigin/stale
+=== RUN   Test36LiveOrigin/future
+=== RUN   Test36LiveOrigin/missingHash
+=== RUN   Test36LiveOrigin/partial
+=== RUN   Test36LiveOrigin/pid
+=== RUN   Test36LiveOrigin/trusted
+=== RUN   Test36LiveOrigin/off
+=== RUN   Test36LiveOrigin/changed
+=== RUN   Test36LiveOrigin/single
+=== RUN   Test36LiveOrigin/latePartial
+--- PASS: Test36LiveOrigin (0.02s)
+    --- PASS: Test36LiveOrigin/match (0.00s)
+    --- PASS: Test36LiveOrigin/overlay (0.00s)
+    --- PASS: Test36LiveOrigin/access (0.00s)
+    --- PASS: Test36LiveOrigin/stale (0.00s)
+    --- PASS: Test36LiveOrigin/future (0.00s)
+    --- PASS: Test36LiveOrigin/missingHash (0.00s)
+    --- PASS: Test36LiveOrigin/partial (0.00s)
+    --- PASS: Test36LiveOrigin/pid (0.00s)
+    --- PASS: Test36LiveOrigin/trusted (0.00s)
+    --- PASS: Test36LiveOrigin/off (0.00s)
+    --- PASS: Test36LiveOrigin/changed (0.00s)
+    --- PASS: Test36LiveOrigin/single (0.00s)
+    --- PASS: Test36LiveOrigin/latePartial (0.00s)
+=== RUN   Test36DriverHistory
+=== RUN   Test36DriverHistory/pair
+=== RUN   Test36DriverHistory/name
+=== RUN   Test36DriverHistory/repeat
+=== RUN   Test36DriverHistory/wrong
+=== RUN   Test36DriverHistory/old
+=== RUN   Test36DriverHistory/bad
+=== RUN   Test36DriverHistory/off
+=== RUN   Test36DriverHistory/dma
+=== RUN   Test36DriverHistory/trust
+=== RUN   Test36DriverHistory/unlisted
+=== RUN   Test36DriverHistory/cut
+--- PASS: Test36DriverHistory (0.03s)
+    --- PASS: Test36DriverHistory/pair (0.00s)
+    --- PASS: Test36DriverHistory/name (0.00s)
+    --- PASS: Test36DriverHistory/repeat (0.00s)
+    --- PASS: Test36DriverHistory/wrong (0.00s)
+    --- PASS: Test36DriverHistory/old (0.00s)
+    --- PASS: Test36DriverHistory/bad (0.00s)
+    --- PASS: Test36DriverHistory/off (0.00s)
+    --- PASS: Test36DriverHistory/dma (0.00s)
+    --- PASS: Test36DriverHistory/trust (0.00s)
+    --- PASS: Test36DriverHistory/unlisted (0.00s)
+    --- PASS: Test36DriverHistory/cut (0.00s)
+=== RUN   Test36Volumes
+=== RUN   Test36Volumes/D:
+=== RUN   Test36Volumes/C:
+=== RUN   Test36Volumes/split
+=== RUN   Test36Volumes/wrongEnd
+--- PASS: Test36Volumes (0.01s)
+    --- PASS: Test36Volumes/D: (0.00s)
+    --- PASS: Test36Volumes/C: (0.00s)
+    --- PASS: Test36Volumes/split (0.00s)
+    --- PASS: Test36Volumes/wrongEnd (0.00s)
+=== RUN   Test36IndependentContact
+=== RUN   Test36IndependentContact/pca
+=== RUN   Test36IndependentContact/memory
+=== RUN   Test36IndependentContact/closed
+=== RUN   Test36IndependentContact/other
+=== RUN   Test36IndependentContact/wrongPID
+=== RUN   Test36IndependentContact/oneLog
+=== RUN   Test36IndependentContact/trusted
+=== RUN   Test36IndependentContact/reversed
+=== RUN   Test36IndependentContact/unknown
+--- PASS: Test36IndependentContact (0.03s)
+    --- PASS: Test36IndependentContact/pca (0.00s)
+    --- PASS: Test36IndependentContact/memory (0.00s)
+    --- PASS: Test36IndependentContact/closed (0.00s)
+    --- PASS: Test36IndependentContact/other (0.00s)
+    --- PASS: Test36IndependentContact/wrongPID (0.00s)
+    --- PASS: Test36IndependentContact/oneLog (0.00s)
+    --- PASS: Test36IndependentContact/trusted (0.00s)
+    --- PASS: Test36IndependentContact/reversed (0.00s)
+    --- PASS: Test36IndependentContact/unknown (0.00s)
+=== RUN   Test36SaturatedReport
+--- PASS: Test36SaturatedReport (0.08s)
+=== RUN   TestPFVersions
+--- PASS: TestPFVersions (0.00s)
+=== RUN   TestUSNBounded
+--- PASS: TestUSNBounded (0.00s)
+=== RUN   TestShimNames
+--- PASS: TestShimNames (0.00s)
+=== RUN   TestThreeContainers
+--- PASS: TestThreeContainers (0.01s)
+=== RUN   TestCorrelatedRuns
+--- PASS: TestCorrelatedRuns (0.00s)
+=== RUN   TestNoUncorroboratedAutomation
+--- PASS: TestNoUncorroboratedAutomation (0.00s)
+=== RUN   TestExtraPermissions
+--- PASS: TestExtraPermissions (0.00s)
+=== RUN   TestImportedActivityIsNotLaunch
+--- PASS: TestImportedActivityIsNotLaunch (0.00s)
+=== RUN   TestUntrustedBoardReport
+--- PASS: TestUntrustedBoardReport (0.00s)
+=== RUN   TestBuildScopedManifest
+--- PASS: TestBuildScopedManifest (0.00s)
+=== RUN   FuzzJournal
+=== RUN   FuzzJournal/seed#0
+=== RUN   FuzzJournal/seed#1
+--- PASS: FuzzJournal (0.00s)
+    --- PASS: FuzzJournal/seed#0 (0.00s)
+    --- PASS: FuzzJournal/seed#1 (0.00s)
+=== RUN   FuzzLaunchRows
+=== RUN   FuzzLaunchRows/seed#0
+--- PASS: FuzzLaunchRows (0.00s)
+    --- PASS: FuzzLaunchRows/seed#0 (0.00s)
+=== RUN   FuzzWER
+=== RUN   FuzzWER/seed#0
+=== RUN   FuzzWER/seed#1
+--- PASS: FuzzWER (0.00s)
+    --- PASS: FuzzWER/seed#0 (0.00s)
+    --- PASS: FuzzWER/seed#1 (0.00s)
+=== RUN   FuzzReport
+=== RUN   FuzzReport/seed#0
+--- PASS: FuzzReport (0.00s)
+    --- PASS: FuzzReport/seed#0 (0.00s)
+PASS
+ok  	nova/source	2.177s
+?   	nova/source/cmd/rules	[no test files]
+?   	nova/source/internal/catalog	[no test files]
+?   	nova/source/internal/peid	[no test files]
+=== RUN   TestIndependence
+--- PASS: TestIndependence (0.00s)
+PASS
+ok  	nova/source/internal/proof	1.013s
+PASS synthetic PowerShell objects: event XML projection, PnP properties and DMA capability
+PASS synthetic Defender event and signature projection
+PASS synthetic Security 4688, account isolation and no command line
+PASS CIM fallback excludes disconnected devices and marks partial profiles
+PASS Sysmon 12 projection, SID isolation, exact key boundaries, no exported value names or data
+PASS empty Security 4688 and denied access remain distinct
+PASS DMA available, VBS running, HVCI configured but inactive, PCI instance join
+PASS bounded session recovery, deduplication, access denial, Sysmon 6 minimization
+PASS Security deletion pairs and SID filtering
+PASS Security 4688 / 4689 target SID, logon and exit projection
+PASS 0
+PASS 1
+PASS Linux checks
+PASS Windows cross-compile and analyst vet
+PASS windows/amd64 build
+FuzzWER
+fuzz: elapsed: 0s, gathering baseline coverage: 0/79 completed
+fuzz: elapsed: 1s, gathering baseline coverage: 79/79 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 14727 (4908/sec), new interesting: 6 (total: 85)
+fuzz: elapsed: 6s, execs: 37583 (7618/sec), new interesting: 16 (total: 95)
+fuzz: elapsed: 6s, execs: 37583 (0/sec), new interesting: 16 (total: 95)
+PASS
+ok  	nova/source	6.085s
+FuzzReport
+fuzz: elapsed: 0s, gathering baseline coverage: 0/76 completed
+fuzz: elapsed: 1s, gathering baseline coverage: 76/76 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 11224 (3741/sec), new interesting: 21 (total: 97)
+fuzz: elapsed: 6s, execs: 26338 (5038/sec), new interesting: 57 (total: 133)
+fuzz: elapsed: 6s, execs: 26338 (0/sec), new interesting: 57 (total: 133)
+PASS
+ok  	nova/source	6.041s
+FuzzJournal
+fuzz: elapsed: 0s, gathering baseline coverage: 0/11 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 11/11 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 29335 (9776/sec), new interesting: 5 (total: 16)
+fuzz: elapsed: 6s, execs: 56056 (8907/sec), new interesting: 9 (total: 20)
+fuzz: elapsed: 6s, execs: 56056 (0/sec), new interesting: 9 (total: 20)
+PASS
+ok  	nova/source	6.308s
+FuzzLaunchRows
+fuzz: elapsed: 0s, gathering baseline coverage: 0/42 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 42/42 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 14416 (4805/sec), new interesting: 8 (total: 50)
+fuzz: elapsed: 6s, execs: 33947 (6508/sec), new interesting: 11 (total: 53)
+fuzz: elapsed: 7s, execs: 33947 (0/sec), new interesting: 11 (total: 53)
+PASS
+ok  	nova/source	7.036s

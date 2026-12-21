@@ -62,7 +62,7 @@ func (s *Scan) zones() {
 			kind = "review"
 			label += " · совпал файл модуля " + detail
 		}
-		s.add(Evidence{"", "Windows · Zone.Identifier", "Домен в метке происхождения файла", basename(p) + " · " + label + " · SHA-256 " + h, "Метка может наследоваться из архива, изменяться или указывать на перенаправление. Показано время проверки.", kind})
+		s.add(Evidence{Time: "", Source: "Windows · Zone.Identifier", Title: "Домен в метке происхождения файла", Fact: basename(p) + " · " + label + " · SHA-256 " + h, Alternative: "Метка может наследоваться из архива, изменяться или указывать на перенаправление. Показано время проверки.", Kind: kind})
 	}
-	s.extra("Метки происхождения Windows", fmt.Sprintf("Кандидатов %d · меток прочитано %d · совпало %d · пропусков %d. Метка необязательна.", len(paths), count, hits, miss), miss == 0 && count > 0)
+	s.counted("Метки происхождения Windows", fmt.Sprintf("Кандидатов %d · меток прочитано %d · совпало %d · пропусков %d. Метка необязательна.", len(paths), count, hits, miss), count, miss == 0)
 }

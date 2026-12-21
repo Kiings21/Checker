@@ -7,7 +7,7 @@ import (
 	"github.com/bodgit/sevenzip"
 	"github.com/nwaples/rardecode/v2"
 	"io"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -75,7 +75,7 @@ func (s *Scan) classify(name, h, src string, t Traits) {
 	c.feature = true
 	c.specific = c.specific || t.Game || t.Fishing
 	c.note(now(), src, "Строковые признаки · "+t.summary(), name)
-	s.add(Evidence{"", src, "Возможности автоматизации", basename(name) + " · " + t.summary() + " · " + h, "Строки могут принадлежать библиотеке, оверлею или средству доступности. Запуск и использование не установлены.", "info"})
+	s.add(Evidence{Time: "", Source: src, Title: "Возможности автоматизации", Fact: basename(name) + " · " + t.summary() + " · " + h, Alternative: "Строки могут принадлежать библиотеке, оверлею или средству доступности. Запуск и использование не установлены.", Kind: "info"})
 }
 func (s *Scan) selected() {
 	for _, f := range s.req.Inputs {
@@ -88,7 +88,7 @@ func (s *Scan) selected() {
 		t := traits(f.Data)
 		s.classify(f.Name, h, "Выбранный файл", t)
 		if profile(f.Name) && t.Repeat && t.Input && !t.meaningful() {
-			s.add(Evidence{"", "Выбранный профиль", "Указания на повторный ввод", f.Name + " · " + h, "Обнаружены текстовые маркеры. Формат и применение макроса не установлены.", "info"})
+			s.add(Evidence{Time: "", Source: "Выбранный профиль", Title: "Указания на повторный ввод", Fact: f.Name + " · " + h, Alternative: "Обнаружены текстовые маркеры. Формат и применение макроса не установлены.", Kind: "info"})
 		}
 	}
 	if len(s.req.Inputs) > 0 {
@@ -202,14 +202,15 @@ func unpack(f *os.File, n int64, ext string) (out ArchiveResult) {
 func (s *Scan) archiveHits(p string, x ArchiveResult) {
 	for _, v := range x.Entries {
 		src := "Архив · " + basename(p)
+		if !x.Partial && v.Code != "" && validHash(v.Hash) {
+			s.archiveItems = append(s.archiveItems, archiveItem{src, v})
+		}
 		s.match(v.Hash, src, "", "Содержимое архива", v.Name, false)
 		if rule, ok := s.rules.Code[v.Code]; ok && !s.trusted(v.Hash) {
-			s.add(Evidence{"", src, "Совпали секции · " + rule.Name, v.Name + " · " + v.Code, "Возможен общий код. Запуск не доказан.", "review"})
+			s.add(Evidence{Time: "", Source: src, Title: "Совпали секции · " + rule.Name, Fact: v.Name + " · " + v.Code, Alternative: "Возможен общий код. Запуск не доказан.", Kind: "review"})
 		}
 		s.classify(v.Name, v.Hash, src, v.Features)
-		if _, _, ok := s.keywordHit(v.Name); ok {
-			s.add(Evidence{"", src, "Слово из каталога в архиве", v.Name + " · " + v.Hash, "Название не доказывает содержимое или запуск.", "info"})
-		}
+		s.nameSignal(v.Name, "", v.Hash, "", src)
 		if info, ok := s.relationToModule(v.Hash); ok {
 			s.dossier(v.Name, v.Hash).note(now(), src, "Совпадение с файлом модуля · "+info, v.Name)
 		}
@@ -267,6 +268,7 @@ func (s *Scan) inspectLocal(root string, archive func(string) ArchiveResult, met
 					return nil
 				}
 				archives++
+				s.nameSignal(p, "", "", "", "Имя архива")
 				x := archive(p)
 				if x.Partial {
 					gaps++
@@ -322,18 +324,21 @@ func (s *Scan) inspectLocal(root string, archive func(string) ArchiveResult, met
 			s.classify(p, h, "Строки PE", traits(b))
 			name := strings.ToLower(basename(p))
 			original := metadata(p)
+			if original != "" && !strings.EqualFold(original, name) {
+				s.nameSignal(p, original, h, "", "Метаданные PE")
+			}
 			switch name {
 			case "svchost.exe", "lsass.exe", "csrss.exe", "winlogon.exe", "runtimebroker.exe", "explorer.exe", "services.exe":
 				fact := name + " · вне системного каталога · " + h
 				if original != "" {
 					fact += " · внутреннее имя " + original
 				}
-				s.add(Evidence{"", "Метаданные PE", "Имя системного процесса в другом каталоге", fact, "Возможна резервная копия или переносимая программа. Имя и метаданные можно изменить.", "info"})
+				s.add(Evidence{Time: "", Source: "Метаданные PE", Title: "Имя системного процесса в другом каталоге", Fact: fact, Alternative: "Возможна резервная копия или переносимая программа. Имя и метаданные можно изменить.", Kind: "info"})
 			}
 			if original != "" && !strings.EqualFold(original, name) {
 				s.dossier(p, h).note(now(), "Версия PE", "Внутреннее имя · "+original, p)
 			}
 		}
 	}
-	s.extra("Анализ файлов", fmt.Sprintf("Образов PE %d · скриптов %d · архивов %d · пропусков или ограничений %d", examined, scripts, archives, gaps), gaps == 0)
+	s.counted("Анализ файлов", fmt.Sprintf("Образов PE %d · скриптов %d · архивов %d · пропусков или ограничений %d", examined, scripts, archives, gaps), examined+scripts+archives, gaps == 0)
 }

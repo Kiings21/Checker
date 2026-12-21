@@ -66,13 +66,19 @@ func dosPath(n string, dev map[string]string) string {
 	return n
 }
 
+const (
+	muiPath = `Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache`
+	uaPath  = `Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist`
+	pcaPath = `Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store`
+)
+
 func readMUI(st *regStats) []regItem {
-	k, e := openKey(registry.CURRENT_USER, `Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache`, 0)
+	k, e := openKey(registry.CURRENT_USER, muiPath, 0)
 	if e != nil {
 		return nil
 	}
 	defer k.Close()
-	names, _ := valueNames(k, 20000)
+	names, full := valueNames(k, 20000)
 	var out []regItem
 	const suffix = ".FriendlyAppName"
 	for _, n := range names {
@@ -82,26 +88,28 @@ func readMUI(st *regStats) []regItem {
 		path := n[:len(n)-len(suffix)]
 		out = append(out, regItem{Source: "MUICache", Path: path, Name: regString(k, n), Company: regString(k, path+".ApplicationCompany")})
 	}
-	st.MUIRead = true
+	st.MUIRead = full
 	st.MUI = len(out)
 	return out
 }
 
 func readUserAssist(st *regStats) []regItem {
-	root, e := openKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist`, 0)
+	root, e := openKey(registry.CURRENT_USER, uaPath, 0)
 	if e != nil {
 		return nil
 	}
 	defer root.Close()
-	guids, _ := subKeys(root, 100)
+	guids, complete := subKeys(root, 100)
+	complete = complete && len(guids) > 0
 	var out []regItem
 	for _, g := range guids {
 		k, e := openKey(root, g+`\Count`, 0)
 		if e != nil {
+			complete = false
 			continue
 		}
-		st.UARead = true
-		names, _ := valueNames(k, 20000)
+		names, full := valueNames(k, 20000)
+		complete = complete && full
 		for _, n := range names {
 			name := rot13(n)
 			if strings.HasPrefix(name, "UEME_") {
@@ -121,6 +129,7 @@ func readUserAssist(st *regStats) []regItem {
 		}
 		k.Close()
 	}
+	st.UARead = complete
 	st.UserAssist = len(out)
 	return out
 }
@@ -134,29 +143,33 @@ func readBAM(st *regStats, dev map[string]string) []regItem {
 	}
 	sid := u.User.Sid.String()
 	var out []regItem
-	readable := false
+	readable, complete := false, true
 	for _, store := range []string{"bam", "dam"} {
 		for _, folder := range []string{`\State\UserSettings\`, `\UserSettings\`} {
 			k, e := openKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\`+store+folder+sid, 0)
 			if e != nil {
+				if e != registry.ErrNotExist {
+					complete = false
+				}
 				continue
 			}
 			names, full := valueNames(k, 20000)
-			if full {
-				readable = true
-			}
+			readable = true
+			complete = complete && full
 			for _, n := range names {
 				if !strings.HasPrefix(strings.ToLower(n), `\device\`) {
 					continue
 				}
 				if b, _, e := k.GetBinaryValue(n); e == nil {
 					out = append(out, regItem{Source: strings.ToUpper(store), Path: dosPath(n, dev), Dated: true, When: fileTime(b)})
+				} else {
+					complete = false
 				}
 			}
 			k.Close()
 		}
 	}
-	st.BAMReadable = readable
+	st.BAMReadable = readable && complete
 	st.BAM = len(out)
 	return out
 }
@@ -181,19 +194,19 @@ func readLayers(st *regStats) []regItem {
 }
 
 func readPCA(st *regStats) []regItem {
-	k, e := openKey(registry.CURRENT_USER, `Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store`, 0)
+	k, e := openKey(registry.CURRENT_USER, pcaPath, 0)
 	if e != nil {
 		return nil
 	}
 	defer k.Close()
-	names, _ := valueNames(k, 5000)
+	names, full := valueNames(k, 5000)
 	var out []regItem
 	for _, n := range names {
 		if drivePath(n) {
 			out = append(out, regItem{Source: "PCA", Path: n})
 		}
 	}
-	st.PCARead = true
+	st.PCARead = full
 	st.PCA = len(out)
 	return out
 }
@@ -349,37 +362,49 @@ func (s *Scan) readSettings(st *regStats) {
 	}
 	if k, e := openKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters`, 0); e == nil {
 		if v, ok := regDword(k, "EnablePrefetcher"); ok && v == 0 {
-			s.add(Evidence{"", "Реестр · настройки", "Prefetch отключён", "EnablePrefetcher = 0", "Отключают для «оптимизации» и в твик-сборках Windows. Prefetch хранит следы запусков, и без него их меньше.", "info"})
+			s.r.Limited = true
+			s.add(Evidence{Time: "", Tag: "cleanup", Source: "Реестр · настройки", Title: "Prefetch отключён", Fact: "EnablePrefetcher = 0", Alternative: "Отключают для «оптимизации» и в твик-сборках Windows. Prefetch хранит следы запусков, и без него их меньше.", Kind: "info"})
 		}
 		k.Close()
 	}
 	if k, e := openKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Services\EventLog`, 0); e == nil {
 		if v, ok := regDword(k, "Start"); ok && v == 4 {
-			s.add(Evidence{"", "Реестр · настройки", "Служба журнала событий отключена", "EventLog · Start = 4", "Редкая настройка. Без службы журналы не пишутся, а проверка по ним невозможна.", "info"})
+			s.r.Limited = true
+			s.add(Evidence{Time: "", Tag: "cleanup", Source: "Реестр · настройки", Title: "Служба журнала событий отключена", Fact: "EventLog · Start = 4", Alternative: "Редкая настройка. Без службы журналы не пишутся, а проверка по ним невозможна.", Kind: "info"})
 		}
 		k.Close()
 	}
 	if k, e := openKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\CI\Config`, 0); e == nil {
 		if v, ok := regDword(k, "VulnerableDriverBlocklistEnable"); ok && v == 0 {
-			s.add(Evidence{"", "Реестр · настройки", "Список блокировки уязвимых драйверов отключён", "VulnerableDriverBlocklistEnable = 0", "Отключают ради совместимости со старыми драйверами. Это же условие нужно, чтобы загрузить уязвимый драйвер.", "info"})
+			s.add(Evidence{Time: "", Source: "Реестр · настройки", Title: "Список блокировки уязвимых драйверов отключён", Fact: "VulnerableDriverBlocklistEnable = 0", Alternative: "Отключают ради совместимости со старыми драйверами. Это же условие нужно, чтобы загрузить уязвимый драйвер.", Kind: "info"})
 		}
 		k.Close()
 	}
-	hv := "не включена или нет данных"
+	hv := "· нет данных"
+	known := false
 	if k, e := openKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity`, 0); e == nil {
-		if v, ok := regDword(k, "Enabled"); ok && v == 1 {
-			hv = "включена"
+		if v, ok := regDword(k, "Enabled"); ok {
+			known = true
+			hv = "выключена"
+			if v == 1 {
+				hv = "включена"
+			}
 		}
 		k.Close()
 	}
-	s.extra("Целостность памяти (HVCI)", "Целостность памяти "+hv+". Это не признак нарушения.", true)
+	s.extra("Целостность памяти (HVCI)", "Настройка в реестре · "+hv+". Фактический запуск проверяется отдельно в режиме DMA.", known)
+	allRead := true
 	listed, flagged := 0, 0
 	for _, path := range []string{`SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths`, `SOFTWARE\Policies\Microsoft\Windows Defender\Exclusions\Paths`} {
 		k, e := openKey(registry.LOCAL_MACHINE, path, 0)
 		if e != nil {
+			if e != registry.ErrNotExist {
+				allRead = false
+			}
 			continue
 		}
-		names, _ := valueNames(k, 500)
+		names, full := valueNames(k, 500)
+		allRead = allRead && full
 		for _, n := range names {
 			listed++
 			l := strings.ToLower(n)
@@ -390,12 +415,12 @@ func (s *Scan) readSettings(st *regStats) {
 				if kw {
 					fact += " · " + rule.Name
 				}
-				s.add(Evidence{"", "Реестр · Defender", "Исключение антивируса для программы или каталога", fact, "Причина создания исключения неизвестна.", "info"})
+				s.add(Evidence{Time: "", Source: "Реестр · Defender", Title: "Исключение антивируса для программы или каталога", Fact: fact, Alternative: "Причина создания исключения неизвестна.", Kind: "info"})
 			}
 		}
 		k.Close()
 	}
-	s.extra("Исключения Defender", fmt.Sprintf("Записей %d · выделено %d. Чтение требует прав администратора, пустой список может означать отказ в доступе.", listed, flagged), listed > 0)
+	s.counted("Исключения Defender", fmt.Sprintf("Записей %d · выделено %d. Учитываются доступные локальные исключения и политики.", listed, flagged), listed, allRead)
 }
 
 // registryTraces gathers installed software, vendor keys and driver services and,
@@ -424,9 +449,10 @@ func (s *Scan) registryTraces(history bool, progress int) {
 		return
 	}
 	s.regGaps(st)
-	s.extra("UserAssist", "История оболочки текущего пользователя", st.UARead)
-	s.extra("BAM / DAM", "Доступность истории текущего пользователя", st.BAMReadable)
-	s.extra("MUICache", "Имена ранее встречавшихся программ", st.MUIRead)
+	s.counted("PCA · реестр", "Список путей совместимости. При отказе или превышении лимита вывод о пустоте исключён.", st.PCA, st.PCARead)
+	s.counted("UserAssist", "История оболочки текущего пользователя", st.UserAssist, st.UARead)
+	s.counted("BAM / DAM", "Доступность истории текущего пользователя", st.BAM, st.BAMReadable)
+	s.counted("MUICache", "Имена ранее встречавшихся программ", st.MUI, st.MUIRead)
 	bam := fmt.Sprint(st.BAM)
 	if !st.BAMReadable {
 		bam = "нет доступа"

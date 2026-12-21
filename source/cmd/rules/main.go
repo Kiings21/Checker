@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"nova/internal/catalog"
-	"nova/internal/peid"
+	"nova/source/internal/catalog"
+	"nova/source/internal/peid"
 	"os"
 	"time"
 )

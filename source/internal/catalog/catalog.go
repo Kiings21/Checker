@@ -14,6 +14,7 @@ import (
 
 type Entry struct{ Name, Reference string }
 type Rules struct {
+	DeviceProfiles                                 map[string]DeviceProfile `json:"Devices.Profile,omitempty"`
 	Manifests                                      map[string]map[string][]string
 	Version                                        int
 	Expires                                        string
@@ -31,24 +32,36 @@ type Packet struct {
 
 var Builtin = Rules{Version: 1, Domains: []string{"vanish-cheat.com", "leetcheats.com", "leet-cheats.com", "leet-cheats.ru", "0xcheats.com", "0xcheats.net", "zeuscheats.pro", "gta5cheats.pro", "cheatforce.ru", "fresh-focus.pro", "vector-cheats.com", "cyberhack.pro"},
 	Keywords: map[string]Entry{
-		"vanishcheat":    {"Vanish", "vanish-cheat.com"},
-		"leet-cheats":    {"Leet Cheats", "leet-cheats.com"},
-		"1337cheats":     {"1337 Cheats", "leet-cheats.ru"},
-		"0xcheats":       {"0xCheats", "0xcheats.com"},
-		"zeuscheats":     {"Zeus Cheats", "zeuscheats.pro"},
-		"gta5cheats":     {"Каталог GTA5Cheats", "gta5cheats.pro"},
-		"cheatforce":     {"Каталог CheatForce", "cheatforce.ru"},
-		"vector-cheats":  {"Каталог Vector", "vector-cheats.com"},
-		"fresh-focus":    {"Каталог Fresh Focus", "fresh-focus.pro"},
-		"cyberhack.pro":  {"Каталог CyberHack", "cyberhack.pro"},
-		"vanish-cheat":   {"Vanish", "vanish-cheat.com"},
-		"leetcheats":     {"Leet Cheats", "leetcheats.com"},
-		"pcileech":       {"PCILeech (DMA)", "встроенный список Nova"},
-		"leechcore":      {"LeechCore (DMA)", "встроенный список Nova"},
-		"memprocfs":      {"MemProcFS (DMA)", "встроенный список Nova"},
-		"openfpgaloader": {"openFPGALoader (прошивка FPGA)", "встроенный список Nova"},
-		"vivado":         {"Xilinx Vivado (прошивка FPGA)", "встроенный список Nova"},
-		"kmbox":          {"Kmbox (эмуляция ввода)", "встроенный список Nova"},
+		"vanishragemp":      {"Vanish RAGE MP", "fresh-focus.pro/cheats/gta-5-rp/"},
+		"vanishtrigger":     {"Vanish Trigger", "fresh-focus.pro/cheats/gta-5-rp/"},
+		"vanishaltv":        {"Vanish ALT:V", "fresh-focus.pro/cheats/gta-5-rp/"},
+		"ванишragemp":       {"Ваниш RAGE MP", "cheatforce.ru/gta5/vanish"},
+		"leet1337":          {"Leet (1337)", "fresh-focus.pro/cheats/gta-5-rp/"},
+		"1337ragemp":        {"1337 RAGE MP", "leet-cheats.com/products/1"},
+		"1337majestic":      {"1337 Majestic", "leet-cheats.ru"},
+		"leetragemp":        {"Leet RAGE MP", "fresh-focus.pro/cheats/gta-5-rp/"},
+		"leetmajestic":      {"Leet Majestic", "fresh-focus.pro/cheats/gta-5-rp/"},
+		"unicoreragemp":     {"Unicore RAGE MP", "fresh-focus.pro/cheats/gta-5-rp/"},
+		"nightfallmajestic": {"Nightfall Majestic", "fresh-focus.pro/cheats/gta-5-rp/"},
+		"ret9majestic":      {"RET9 Majestic", "fresh-focus.pro/cheats/gta-5-rp/"},
+		"vanishcheat":       {"Vanish", "vanish-cheat.com"},
+		"leet-cheats":       {"Leet Cheats", "leet-cheats.com"},
+		"1337cheats":        {"1337 Cheats", "leet-cheats.ru"},
+		"0xcheats":          {"0xCheats", "0xcheats.com"},
+		"zeuscheats":        {"Zeus Cheats", "zeuscheats.pro"},
+		"gta5cheats":        {"Каталог GTA5Cheats", "gta5cheats.pro"},
+		"cheatforce":        {"Каталог CheatForce", "cheatforce.ru"},
+		"vector-cheats":     {"Каталог Vector", "vector-cheats.com"},
+		"fresh-focus":       {"Каталог Fresh Focus", "fresh-focus.pro"},
+		"cyberhack.pro":     {"Каталог CyberHack", "cyberhack.pro"},
+		"vanish-cheat":      {"Vanish", "vanish-cheat.com"},
+		"leetcheats":        {"Leet Cheats", "leetcheats.com"},
+		"pcileech":          {"PCILeech (DMA)", "встроенный список Nova"},
+		"leechcore":         {"LeechCore (DMA)", "встроенный список Nova"},
+		"memprocfs":         {"MemProcFS (DMA)", "встроенный список Nova"},
+		"openfpgaloader":    {"openFPGALoader (прошивка FPGA)", "встроенный список Nova"},
+		"vivado":            {"Xilinx Vivado (прошивка FPGA)", "встроенный список Nova"},
+		"kmbox":             {"Kmbox (эмуляция ввода)", "встроенный список Nova"},
 	},
 	Drivers: map[string]Entry{
 		"iqvw64e.sys":        {"Intel Ethernet diagnostics (проверить версию)", "LOLDrivers"},
@@ -68,6 +81,9 @@ func Digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(
 var domain = regexp.MustCompile(`^([a-z0-9][a-z0-9-]{0,62}\.)+[a-z]{2,24}$`)
 
 func Validate(r Rules, prev int, now time.Time) error {
+	if err := validateProfiles(r.DeviceProfiles); err != nil {
+		return err
+	}
 	exp, e := time.Parse(time.RFC3339, r.Expires)
 	if e != nil || !exp.After(now) || r.Version <= prev || len(r.Domains) == 0 || len(r.Domains) > 250 {
 		return errors.New("проверьте срок действия, версию и домены")

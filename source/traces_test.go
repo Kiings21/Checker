@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/binary"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"testing"
 	"time"
 	"unicode/utf16"

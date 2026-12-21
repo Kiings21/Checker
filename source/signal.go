@@ -42,7 +42,7 @@ func (s *Scan) defender(events []Event) {
 		if link == "" && !gameFamily(v.Channel) {
 			continue
 		}
-		s.add(Evidence{v.When, fmt.Sprintf("Microsoft Defender · 1116 №%d", v.Record), "Событие антивируса · " + v.Channel, basename(v.File) + link, "Возможна другая игра или карантин. Совпадение пути не подтверждает идентичность файлов.", k})
+		s.add(Evidence{Time: v.When, Source: fmt.Sprintf("Microsoft Defender · 1116 №%d", v.Record), Title: "Событие антивируса · " + v.Channel, Fact: basename(v.File) + link, Alternative: "Возможна другая игра или карантин. Совпадение пути не подтверждает идентичность файлов.", Kind: k})
 	}
 }
 func gameFamily(n string) bool {
@@ -65,25 +65,23 @@ func (s *Scan) fileLinks() {
 		}
 		linked++
 		if linked <= 20 {
-			s.add(Evidence{v.When, fmt.Sprintf("Sysmon 7 №%d + диск", v.Record), "Копия ранее загруженного модуля", basename(v.Module) + " → " + basename(p) + " · SHA-256 " + hash, "Совпадает содержимое. Копии библиотек могут быть штатными.", "info"})
+			s.add(Evidence{Time: v.When, Source: fmt.Sprintf("Sysmon 7 №%d + диск", v.Record), Title: "Копия ранее загруженного модуля", Fact: basename(v.Module) + " → " + basename(p) + " · SHA-256 " + hash, Alternative: "Совпадает содержимое. Копии библиотек могут быть штатными.", Kind: "info"})
 		}
 	}
-	s.extra("Сверка с историей загрузки", fmt.Sprintf("Уникальных хешей в журнале %d · копий %d", len(index), linked), len(index) > 0)
+	s.dependent("Сверка с историей загрузки", fmt.Sprintf("Уникальных хешей в журнале %d · копий %d", len(index), linked), len(index) > 0)
 }
-func (s *Scan) chain(events []Event) {
+func (s *Scan) chain(events []Event, missing deleteIndex) {
 	// Events from the same process pair are considered together in chronological order.
 	sorted := append([]Event(nil), events...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Record < sorted[j].Record })
+	windows := lifetimes(events)
 	sources := map[string]Event{}
 	access := map[string]Event{}
-	missing := map[string]Event{}
+
 	altered := map[string][]Event{}
 	for _, v := range sorted {
 		if v.ID == 25 && isGame(v.Image) {
 			altered[v.Guid] = append(altered[v.Guid], v)
-		}
-		if (v.ID == 23 || v.ID == 26) && v.Hash != "" {
-			missing[v.Hash] = v
 		}
 	}
 	for _, v := range sorted {
@@ -119,7 +117,7 @@ func (s *Scan) chain(events []Event) {
 		if trusted {
 			why = " · доверенная сборка"
 		}
-		if z, ok := missing[src.Hash]; ok && z.Record > v.Record && !parseTime(z.When).Before(b) && near(v.When, z.When, time.Hour) && strings.EqualFold(src.Image, z.File) && strings.EqualFold(src.Image, v.Image) && !trusted {
+		if z, ok := missing.next(src.Image, src.Hash, v, time.Hour); ok && !src.OtherUser && src.Record > 0 && src.Record < x.Record && x.Record < v.Record && !parseTime(src.When).IsZero() && !parseTime(src.When).After(a) && strings.EqualFold(src.Image, v.Image) && !trusted {
 			kind = "review"
 			why = fmt.Sprintf(" · удаление №%d · SHA-256 %s", z.Record, src.Hash)
 		}
@@ -138,7 +136,29 @@ func (s *Scan) chain(events []Event) {
 				break
 			}
 		}
-		s.add(Evidence{v.When, fmt.Sprintf("Sysmon 8 №%d + 10 №%d", v.Record, x.Record), "Доступ с записью и удалённый поток", basename(v.Image) + " · " + v.Guid + " → " + v.TargetGuid + why, "Оверлей, отладчик или средство защиты. Сопоставьте источник со сборкой и временем сеанса.", kind})
+		var record int64
+		var facts []observation
+		rule := ""
+		basis := single
+		lifetime := windows[v.TargetGuid]
+		inRun := func(ev Event) bool { ev.Image = ev.Target; ev.Guid = ev.TargetGuid; return lifetime.contains(ev) }
+		if inRun(x) && inRun(v) && x.Record < v.Record {
+			record = lifetime.start.Record
+			validSource := knownActor(src.Guid) && !src.OtherUser && validHash(src.Hash) && !trusted && src.Record > 0 && src.Record < x.Record && strings.EqualFold(v.Image, src.Image) && !parseTime(src.When).IsZero() && !parseTime(src.When).After(a) && !cleaner(src.Image) && userArea(src.Image)
+			pca := s.req.Deep && s.activeSources[strings.ToLower(v.Image)]
+			memory := s.req.Memory && s.memoryLink(v) && lifetime.stop.ID == 0 && v.PID == s.livePID && v.PID == lifetime.start.PID && strings.EqualFold(s.liveName, v.Target) && !s.liveStart.IsZero() && parseTime(lifetime.start.When).Sub(s.liveStart).Abs() <= 3*time.Second
+			if validSource && (pca || memory) {
+				basis = processContact
+				rule = "contact-pca"
+				other := obs("PCA", "registry", "presence", basename(v.Image), "")
+				if memory {
+					rule = "contact-memory"
+					other = obs("Снимок", "memory", "private-image", basename(v.Target), "")
+				}
+				facts = []observation{sysFact(v, "thread", v.Image), other}
+			}
+		}
+		s.add(Evidence{Run: record, Rule: rule, Facts: facts, basis: basis, Time: v.When, Source: fmt.Sprintf("Sysmon 8 №%d + 10 №%d", v.Record, x.Record), Title: "Право записи и создание потока в игре", Fact: basename(v.Image) + " · " + v.Guid + " → " + v.TargetGuid + why, Alternative: "Оверлей, отладчик или средство защиты. Сопоставьте источник со сборкой и временем сеанса.", Kind: kind})
 	}
 }
 func parseTime(v string) time.Time { x, _ := time.Parse(time.RFC3339, v); return x }
@@ -278,18 +298,19 @@ func (s *Scan) batch(list []fileInput) {
 		s.meta[r.path] = r.info
 		s.codes[r.path] = r.code
 		s.compareDownload(r, index)
+		s.nameSignal(r.path, "", r.hash, "", "Загрузки · имя PE")
 		s.match(r.hash, "Загрузки", "", "Файл на диске", basename(r.path), false)
 		if r.code != "" {
 			s.r.Stats.Executables++
 			if rule, ok := s.rules.Code[r.code]; ok && !s.trusted(r.hash) {
-				s.add(Evidence{"", "Загрузки", "Совпали исполняемые секции · " + rule.Name, basename(r.path) + " · код " + r.code + " · " + rule.Reference, "Код может быть общим у разных программ.", "review"})
+				s.add(Evidence{Time: "", Source: "Загрузки", Title: "Совпали исполняемые секции · " + rule.Name, Fact: basename(r.path) + " · код " + r.code + " · " + rule.Reference, Alternative: "Код может быть общим у разных программ.", Kind: "review"})
 			}
 		}
 		if n%25 == 0 {
-			s.step(fmt.Sprintf("Образы PE · %d из %d", n, len(list)), 91+n*6/len(list))
+			s.step(fmt.Sprintf("Образы PE · %d из %d", n, len(list)), 25+n*6/len(list))
 		}
 	}
-	s.extra("Хеширование загрузок", fmt.Sprintf("Образов %d · ошибок %d", n, failed), failed == 0 && n == len(list))
+	s.counted("Хеширование загрузок", fmt.Sprintf("Образов %d · ошибок %d", n-failed, failed), n-failed, failed == 0 && n == len(list))
 }
 func (s *Scan) deepFolder(root string) {
 	var list []fileInput
@@ -349,7 +370,7 @@ func (s *Scan) deepFolder(root string) {
 		budget -= i.Size()
 		return nil
 	})
-	s.extra("Папка загрузок", fmt.Sprintf("Объектов %d · кандидатов PE %d · пропусков %d", visited, len(list), faults), err == nil && faults == 0)
+	s.counted("Папка загрузок", fmt.Sprintf("Объектов %d · кандидатов PE %d · пропусков %d", visited, len(list), faults), visited, err == nil && faults == 0)
 	s.batch(list)
 }
 
@@ -383,5 +404,5 @@ func (s *Scan) compareDownload(r fileResult, index map[string]Module) {
 	if m.Hash == r.hash {
 		title = "В загрузках есть копия игрового модуля"
 	}
-	s.add(Evidence{m.Last, "Снимок игры + загрузки", title, m.Name + " · " + basename(r.path) + " · код " + r.code + " · файл " + r.hash, "Копии модификаций, библиотек и установочных пакетов допустимы. Нужна проверка происхождения.", "info"})
+	s.add(Evidence{Time: m.Last, Source: "Снимок игры + загрузки", Title: title, Fact: m.Name + " · " + basename(r.path) + " · код " + r.code + " · файл " + r.hash, Alternative: "Копии модификаций, библиотек и установочных пакетов допустимы. Нужна проверка происхождения.", Kind: "info"})
 }

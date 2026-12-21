@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"os"
 	"strings"
 	"testing"

@@ -98,11 +98,8 @@ func (s *Scan) dmaSignals(d Device) {
 		return
 	}
 	kind := "info"
-	_, mismatch := classMismatch(d.Class, d.Compatible)
-	if !d.Partial && score >= 4 && mismatch && d.Compatible != "" {
-		kind = "review"
-	}
-	s.add(Evidence{"", "PnP · PCI · эвристика DMA", "Признаки нестандартного PCIe-устройства", fmt.Sprintf("%s · %s · %s", d.Name, d.ID, strings.Join(why, " · ")), "Профессиональное и лабораторное оборудование, платы захвата и редкие контроллеры дают такие же признаки. Нужен осмотр устройства и сверка модели.", kind})
+	// CONFLICT: multiple PnP properties still represent a single primary source.
+	s.add(Evidence{Time: "", Source: "PnP · PCI · эвристика DMA", Title: "Признаки нестандартного PCIe-устройства", Fact: fmt.Sprintf("%s · %s · %s", d.Name, d.ID, strings.Join(why, " · ")), Alternative: "Профессиональное и лабораторное оборудование, платы захвата и редкие контроллеры дают такие же признаки. Нужен осмотр устройства и сверка модели.", Kind: kind})
 }
 
 // dmaGroups finds identical hardware IDs that differ in driver binding. Cloned
@@ -134,7 +131,46 @@ func (s *Scan) dmaGroups(list []Device) {
 			}
 		}
 		if bound > 0 && free > 0 {
-			s.add(Evidence{"", "PnP · PCI · эвристика DMA", "Одинаковый идентификатор у устройств с разной привязкой драйвера", fmt.Sprintf("%s · устройств %d · с драйвером %d · без драйвера %d", id, len(g), bound, free), "Многопортовые карты показывают одинаковые идентификаторы, а один порт может не иметь драйвера. Сверьте расположение на шине.", "info"})
+			s.add(Evidence{Time: "", Source: "PnP · PCI · эвристика DMA", Title: "Одинаковый идентификатор у устройств с разной привязкой драйвера", Fact: fmt.Sprintf("%s · устройств %d · с драйвером %d · без драйвера %d", id, len(g), bound, free), Alternative: "Многопортовые карты показывают одинаковые идентификаторы, а один порт может не иметь драйвера. Сверьте расположение на шине.", Kind: "info"})
 		}
 	}
+}
+
+// Compare occupied PCI locations only on the same board. Incomplete
+// inventories cannot establish that a slot stopped being visible.
+func (s *Scan) compareSlots() {
+	if s.previousBoard == "" || s.r.Board != s.previousBoard || len(s.previous) == 0 || len(s.r.Devices) == 0 {
+		return
+	}
+	positions := func(ds []Device) (map[string]bool, bool) {
+		slots := map[string]bool{}
+		for _, d := range ds {
+			if d.Partial || d.Location == "" || d.ID == "" || d.Compatible == "" {
+				return nil, false
+			}
+			slots[strings.ToUpper(d.Location)] = true
+		}
+		return slots, true
+	}
+	before, ok1 := positions(s.previous)
+	current, ok2 := positions(s.r.Devices)
+	if !ok1 || !ok2 {
+		s.extra("Расположение PCI", "Неполная опись. Изменения состава слотов не оценивались.", false)
+		return
+	}
+	delta := func(ds []Device, other map[string]bool, title string) int {
+		count := 0
+		for _, d := range ds {
+			if !other[strings.ToUpper(d.Location)] {
+				count++
+				if count <= 12 {
+					s.add(Evidence{Time: "", Source: "Сравнение PCI", Title: title, Fact: d.Name + " · " + d.ID + " · " + d.Location, Alternative: "Изменение топологии после обновления или подключения оборудования. Совпадение модели платы и BIOS не удостоверяет идентичность ПК.", Kind: "info"})
+				}
+			}
+		}
+		return count
+	}
+	added := delta(s.r.Devices, before, "Новое расположение устройства PCI")
+	lost := delta(s.previous, current, "Прежнее расположение PCI больше не видно")
+	s.extra("Расположение PCI", fmt.Sprintf("Устройств в новых расположениях %d · в исчезнувших %d. Показано до 12 в каждой группе.", added, lost), added <= 12 && lost <= 12)
 }

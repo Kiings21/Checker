@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	_ "embed"
-	"encoding/base64"
+
 	"encoding/json"
 	"fmt"
 	"golang.org/x/sys/windows"
@@ -25,8 +25,17 @@ var pciScript string
 //go:embed collectors/events.ps1
 var eventScript string
 
-//go:embed collectors/signatures.ps1
-var sigScript string
+//go:embed collectors/drivers.ps1
+var driverScript string
+
+func (s *Scan) readDrivers() {
+	var t Trace
+	if power(s.ctx, driverScript, "", s.req.Days, &t) != nil {
+		s.availability("Загрузка драйверов · Sysmon 6", "Не удалось прочитать журнал загрузки драйверов.", unavailable)
+		return
+	}
+	s.driverLog = &t
+}
 
 //go:embed collectors/defender.ps1
 var defenderScript string
@@ -39,7 +48,11 @@ func scriptInput(ctx context.Context, script, log string, days int, dest any, in
 	if e != nil {
 		return e
 	}
-	sub, stop := context.WithTimeout(ctx, 100*time.Second)
+	budget := 45 * time.Second
+	if script == eventScript || script == startsScript || script == pciScript {
+		budget = 75 * time.Second
+	}
+	sub, stop := context.WithTimeout(ctx, budget)
 	defer stop()
 	cmd := exec.CommandContext(sub, filepath.Join(sys, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
 		"$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "+script)
@@ -49,29 +62,52 @@ func scriptInput(ctx context.Context, script, log string, days int, dest any, in
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	cmd.Env = append(os.Environ(), "NOVA_SOURCE="+log, fmt.Sprintf("NOVA_DAYS=%d", days), "PSModulePath="+filepath.Join(sys, "WindowsPowerShell", "v1.0", "Modules"))
-	b, e := cmd.Output()
+	// Don't buffer arbitrary output from a damaged provider or its error stream.
+	var out boundedOutput
+	cmd.Stdout = &out
+	cmd.WaitDelay = 2 * time.Second
+	e = cmd.Run()
 	if e != nil {
 		return e
 	}
-	return json.Unmarshal(b, dest)
+	if out.overflow {
+		return errInput
+	}
+	return json.Unmarshal(out.data, dest)
 }
 func (s *Scan) dma() {
 	s.firmware()
 	s.platformDMA()
 	s.registryTraces(false, 11)
 	s.step("Чтение свойств контроллеров PCI", 14)
-	var result struct {
-		Board string
-		List  []Device
-		Dma   *bool
-	}
+	var result pciSnapshot
 	if power(s.ctx, pciScript, "", 0, &result) != nil {
 		s.source("Windows PnP", "Не получены свойства PCI. Проверьте доступность PowerShell и PnpDevice.", false)
 		return
 	}
 	s.step("Сопоставление профилей оборудования", 77)
+	if result.Fallback {
+		s.extra("Резервная проверка PCI", "Получен список Win32_PnPEntity. Свойства PnP, расположение и прошивки могут отсутствовать.", false)
+	}
 	s.r.Board = result.Board
+	groups := map[string]string{}
+	for i := range result.List {
+		v := &result.List[i]
+		if v.Group != "" {
+			if groups[v.Group] == "" {
+				groups[v.Group] = fmt.Sprintf("PCI-%02d", len(groups)+1)
+			}
+			v.Group = groups[v.Group]
+		}
+	}
 	s.hardware(result.List)
+	s.guard(result)
+	s.pciHistory(result)
+	installs, tools := s.installHistory()
+	s.hardwareContext(result, installs, tools)
+	if s.ctx.Err() == nil {
+		s.collect("История драйверов", s.readDrivers)
+	}
 	msg := "Windows не сообщила о доступности защиты DMA"
 	if result.Dma == nil {
 		msg = "Win32_DeviceGuard недоступен"
@@ -89,63 +125,75 @@ func (s *Scan) events() {
 		var t Trace
 		if power(s.ctx, eventScript, log, s.req.Days, &t) != nil {
 			if i == 0 && s.req.After {
-				s.source("История игры", "Нет доступа к Sysmon. Повторите проверку во время игры.", false)
+				s.availability("История игры · Sysmon", "Sysmon недоступен. Остальные журналы проверяются отдельно. Без Sysmon нельзя подтвердить историческую загрузку по его событиям.", unavailable)
+				continue
 			}
 			s.extra(log, "Журнал не установлен, пуст или не получен с текущими правами", false)
 			continue
 		}
-		s.extra(log, fmt.Sprintf("Записей в выборке %d · начало журнала %s", len(t.Events), t.Oldest), !t.Missing && !t.Cut && t.Oldest != "")
+		detail := fmt.Sprintf("Записей в выборке %d · начало журнала %s", len(t.Events), t.Oldest)
+		if t.Cut {
+			detail += " · достигнут предел выборки"
+		}
+		if t.Recovered > 0 {
+			detail += fmt.Sprintf(" · дополнительно по запускам игры %d", t.Recovered)
+		}
+		if t.RetryError {
+			detail += " · уточняющая выборка неполная"
+			t.Cut = true
+		}
+		if t.Missing || t.Oldest == "" {
+			detail += " · журнал не охватывает весь период"
+		}
+		state := checked
+		if t.Cut || t.Missing || t.Oldest == "" {
+			state = partial
+		} else if len(t.Events) == 0 {
+			state = empty
+		}
+		s.availability(log, detail, state)
 		if i == 0 {
-			s.traces(t.Events)
+			if s.req.Deep {
+				s.traces(t.Events)
+			}
 			s.analyze(t)
 			s.targetEvents = t.Events
-			if s.req.After {
-				loaded := false
-				for _, v := range t.Events {
-					if v.ID == 7 && isGame(v.Image) && v.Hash != "" {
-						loaded = true
-						break
+			starts, deletes, loads := 0, 0, 0
+			for _, e := range t.Events {
+				switch e.ID {
+				case 1:
+					if !e.OtherUser && validHash(e.Hash) {
+						starts++
+					}
+				case 23, 26:
+					if validHash(e.Hash) {
+						deletes++
+					}
+				case 7:
+					if gameImage(e.Image) && validHash(e.Hash) {
+						loads++
 					}
 				}
-				s.source("История загрузки модулей игры", "Нужны события Sysmon 7 с хешами за весь выбранный период. Проверьте конфигурацию и срок хранения.", loaded && !t.Cut && !t.Missing)
 			}
-			hashGame := false
-			for _, v := range t.Events {
-				if v.ID == 7 && isGame(v.Image) && v.Hash != "" {
-					hashGame = true
-					break
+			s.dependent("История удалений Sysmon", fmt.Sprintf("С SHA-256 · запуски %d, модули игры %d, удаления %d. Без записей 23 или 26 удаление подтвердить нельзя.", starts, loads, deletes), deletes > 0 && (starts+loads) > 0)
+			if s.req.After {
+				reason := fmt.Sprintf("Записей Sysmon 7 с SHA-256 для игры · %d", loads)
+				if loads == 0 {
+					reason += ". Без них нельзя восстановить список загруженных модулей."
+				} else if t.Cut || t.Missing || t.Oldest == "" {
+					reason += ". Журнал охватывает только часть периода."
 				}
+				s.source("История загрузки модулей игры", reason, loads > 0 && state == checked)
+				if loads > 0 && state != checked {
+					s.r.Sources[len(s.r.Sources)-1].State = partial
+				}
+			} else {
+				s.dependent("Хеши загрузки модулей", "Сопоставление требует событий Sysmon 7 с SHA-256.", loads > 0)
 			}
-			s.extra("Хеши загрузки модулей", "Требуются события Sysmon 7 с SHA-256 в выбранном интервале", hashGame)
 		} else {
 			s.clears(t.Events)
 		}
 	}
-}
-func (s *Scan) registry() {
-	k, e := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store`, registry.QUERY_VALUE)
-	if e != nil {
-		s.extra("Реестр PCA", "Нет данных помощника совместимости", false)
-		return
-	}
-	defer k.Close()
-	paths, full := valueNames(k, 5000)
-	n := 0
-	skips := 0
-	for _, p := range paths {
-		if s.ctx.Err() != nil {
-			return
-		}
-		if !localDisk(p) || !strings.EqualFold(filepath.Ext(p), ".exe") {
-			continue
-		}
-		if _, ok := s.file(p, "Реестр PCA · текущий файл"); ok {
-			n++
-		} else {
-			skips++
-		}
-	}
-	s.extra("Реестр PCA", fmt.Sprintf("Сопоставлено %d файлов · недоступно %d. Запись PCA не доказывает запуск.", n, skips), full && skips == 0)
 }
 func localDisk(p string) bool {
 	if len(p) < 3 || p[1] != ':' || !filepath.IsAbs(p) {
@@ -185,9 +233,12 @@ var startsScript string
 
 func (s *Scan) securityStarts() {
 	u, err := windows.GetCurrentProcessToken().GetTokenUser()
-	var t Trace
+	var t struct {
+		Trace
+		ExitCut, ExitUnavailable bool
+	}
 	if err != nil || power(s.ctx, startsScript, u.User.Sid.String(), s.req.Days, &t) != nil {
-		s.extra("Security 4688", "Нет доступа или нет событий запуска. Политики аудита не изменялись.", false)
+		s.extra("Security 4688 и 4689", "Не удалось прочитать журнал запусков и выходов. Политики аудита не изменялись.", false)
 		return
 	}
 	for _, v := range t.Events {
@@ -196,7 +247,25 @@ func (s *Scan) securityStarts() {
 		}
 	}
 	s.r.Stats.Events += int64(len(t.Events))
-	s.extra("Security 4688", fmt.Sprintf("Записи текущей учётной записи · %d. Лимит выборки 6000.", len(t.Events)), len(t.Events) > 0 && !t.Cut)
+	starts, stops := 0, 0
+	for _, v := range t.Events {
+		if v.ID == 4688 {
+			starts++
+		} else if v.ID == 4689 {
+			stops++
+		}
+	}
+	s.windows = auditedWindows(t.Events, time.Now())
+	if len(s.windows) > 100 {
+		s.windows = s.windows[len(s.windows)-100:]
+		t.ExitCut = true
+	}
+	s.counted("Security 4688", fmt.Sprintf("Записей текущей учётной записи %d. Лимит 6000.", starts), starts, !t.Cut)
+	if t.ExitUnavailable {
+		s.availability("Security 4689", "Не удалось получить события выхода.", unavailable)
+	} else {
+		s.counted("Security 4689", fmt.Sprintf("Выходы из игры %d · восстановлено сеансов %d. Без пары выход не предполагается.", stops, len(s.windows)), stops, !t.ExitCut && !t.Cut)
+	}
 }
 func hToken(h windows.Handle) (*windows.Tokenuser, error) {
 	var tok windows.Token
@@ -205,6 +274,11 @@ func hToken(h windows.Handle) (*windows.Tokenuser, error) {
 	}
 	defer tok.Close()
 	return tok.GetTokenUser()
+}
+func sameOwner(h windows.Handle) bool {
+	u, e := windows.GetCurrentProcessToken().GetTokenUser()
+	owner, err := hToken(h)
+	return e == nil && err == nil && u.User.Sid.Equals(owner.User.Sid)
 }
 func processStart(h windows.Handle) time.Time {
 	var c, e, k, u windows.Filetime
@@ -217,7 +291,8 @@ func (s *Scan) active() {
 	pp, e := processes()
 	u, userErr := windows.GetCurrentProcessToken().GetTokenUser()
 	count, bad := 0, 0
-	for pid := range pp {
+	seen := map[string]bool{}
+	for pid, name := range pp {
 		if s.ctx.Err() != nil {
 			return
 		}
@@ -226,16 +301,25 @@ func (s *Scan) active() {
 		}
 		h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 		if err != nil {
+			// A Toolhelp name is still available, even if Windows protects the path.
+			// Keep the access failure and do not infer ownership or a file hash.
+			if _, specific := s.product(name); specific {
+				s.nameSignal(name, "", "", "", "Windows · имя процесса без доступа к файлу")
+			}
 			bad++
 			continue
 		}
 		p := imageName(h)
 		at := processStart(h)
 		tok, err2 := hToken(h)
-		if !at.IsZero() && userErr == nil && err2 == nil && u.User.Sid.Equals(tok.User.Sid) {
+		if userErr != nil || err2 != nil || !u.User.Sid.Equals(tok.User.Sid) {
+			windows.CloseHandle(h)
+			continue
+		}
+		if !at.IsZero() {
 			s.starts = append(s.starts, launchRecord{at, p, "Windows", "", 0})
 			if key, _, ok := s.keywordHit(basename(p)); ok {
-				s.add(Evidence{stamp(at), "Windows · процессы", "В имени работающей программы найдено слово", basename(p) + " · " + key, "Совпадение имени программы. Отношение к игре не установлено.", "info"})
+				s.add(Evidence{Time: stamp(at), Source: "Windows · процессы", Title: "В имени работающей программы найдено слово", Fact: basename(p) + " · " + key, Alternative: "Совпадение имени программы. Отношение к игре не установлено.", Kind: "info"})
 			}
 		}
 		windows.CloseHandle(h)
@@ -243,13 +327,17 @@ func (s *Scan) active() {
 			bad++
 			continue
 		}
+		if seen[lowerPath(p)] {
+			continue
+		}
+		seen[lowerPath(p)] = true
 		if _, ok := s.file(p, "Путь запущенного процесса"); ok {
 			count++
 		} else {
 			bad++
 		}
 	}
-	s.extra("Связанные образы процессов", fmt.Sprintf("Путей проверено %d · недоступно %d", count, bad), e == nil && bad == 0 && count > 0)
+	s.counted("Связанные образы процессов", fmt.Sprintf("Путей проверено %d · недоступно %d", count, bad), count, e == nil && bad == 0)
 }
 func (s *Scan) inspect(pid uint32) (int, int, bool) {
 	h, e := windows.OpenProcess(windows.PROCESS_QUERY_INFORMATION|windows.PROCESS_VM_READ, false, pid)
@@ -257,7 +345,7 @@ func (s *Scan) inspect(pid uint32) (int, int, bool) {
 		return 0, 0, false
 	}
 	defer windows.CloseHandle(h)
-	if !isGame(imageName(h)) {
+	if !gameImage(imageName(h)) || !sameOwner(h) {
 		return 0, 0, false
 	}
 	if t := processStart(h); t.After(s.liveStart) {
@@ -304,13 +392,26 @@ func (s *Scan) inspect(pid uint32) (int, int, bool) {
 			if len(times) == 0 || time.Since(times[len(times)-1]) > time.Second {
 				s.private[key] = append(times, time.Now())
 			}
-			s.add(Evidence{"", fmt.Sprintf("VirtualQueryEx · PID %d", pid), "PE в исполняемой частной памяти", fmt.Sprintf("База 0x%X · защита 0x%X · заголовок SHA-256 %s", base, mbi.Protect, headerDigest(header[:n])), "Возможны упаковщик, защита игры или легитимный загрузчик. Нужна проверка модуля.", "info"})
+			s.add(Evidence{Time: "", Source: fmt.Sprintf("VirtualQueryEx · PID %d", pid), Title: "PE в исполняемой частной памяти", Fact: fmt.Sprintf("База 0x%X · защита 0x%X · заголовок SHA-256 %s", base, mbi.Protect, headerDigest(header[:n])), Alternative: "Возможны упаковщик, защита игры или легитимный загрузчик. Нужна проверка модуля.", Kind: "info"})
 		}
 	}
 	return count, miss, miss == 0
 }
 func (s *Scan) modules(pid uint32, observed map[string]string) (int, bool) {
-	snap, e := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPMODULE|windows.TH32CS_SNAPMODULE32, pid)
+	var snap windows.Handle
+	var e error
+	for attempt := 0; attempt < 4; attempt++ {
+		snap, e = windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPMODULE|windows.TH32CS_SNAPMODULE32, pid)
+		if e != windows.ERROR_BAD_LENGTH || attempt == 3 || s.ctx.Err() != nil {
+			break
+		}
+		s.r.Stats.Retried++
+		select {
+		case <-s.ctx.Done():
+			return 0, false
+		case <-time.After(time.Duration(15<<attempt) * time.Millisecond):
+		}
+	}
 	if e != nil {
 		return 0, false
 	}
@@ -320,7 +421,7 @@ func (s *Scan) modules(pid uint32, observed map[string]string) (int, bool) {
 		return 0, false
 	}
 	defer windows.CloseHandle(h)
-	if !isGame(imageName(h)) {
+	if !gameImage(imageName(h)) || !sameOwner(h) {
 		return 0, false
 	}
 	frame := map[string]string{}
@@ -340,7 +441,7 @@ func (s *Scan) modules(pid uint32, observed map[string]string) (int, bool) {
 		}
 		if hash, good := s.file(path, "Путь модуля игры"); good {
 			if prior := observed[path]; prior != "" && prior != hash {
-				s.add(Evidence{"", "Снимки модулей", "Изменился файл модуля", filepath.Base(path) + " · " + prior + " → " + hash, "Проверьте обновления клиента и модификаций.", "info"})
+				s.add(Evidence{Time: "", Source: "Снимки модулей", Title: "Изменился файл модуля", Fact: filepath.Base(path) + " · " + prior + " → " + hash, Alternative: "Проверьте обновления клиента и модификаций.", Kind: "info"})
 			}
 			if observed[path] != hash || isGame(path) {
 				s.integrity(h, m.ModBaseAddr, path, hash)
@@ -356,124 +457,48 @@ func (s *Scan) modules(pid uint32, observed map[string]string) (int, bool) {
 	s.checkManifest(imageName(h), frame, now(), "Снимок игры")
 	complete := ok && n > 0 && e == windows.ERROR_NO_MORE_FILES
 	if !created.IsZero() {
-		s.compareFrames(fmt.Sprintf("PID %d · %s", pid, created.Format(time.RFC3339Nano)), now(), frame, complete)
+		s.compareFrames(fmt.Sprintf("PID %d · %s", pid, created.Format(time.RFC3339Nano)), time.Now().UTC().Format(time.RFC3339Nano), frame, complete)
 	}
 	return n, complete
 }
-func (s *Scan) live() {
-	samples, count, missing, mods := 0, 0, 0, 0
-	good := true
-	gameSeen := false
-	observed := map[string]string{}
-	start := time.Now()
-	for {
-		pp, e := processes()
-		found := false
-		if e != nil {
-			good = false
+func (s *Scan) cheats() {
+	if s.deepGame() {
+		s.beginRegistry(countHistory())
+	}
+	l := liveAudit{observed: map[string]string{}}
+	probe := func(p int) {
+		if !s.req.Memory || s.ctx.Err() != nil {
+			return
 		}
-		for pid, n := range pp {
-			if !isGame(n) {
-				continue
-			}
-			if !strings.EqualFold(n, "gta5.exe") && strings.EqualFold(n, "ragemp.exe") {
-				continue
-			}
-			found = true
-			gameSeen = true
+		s.step("Автоопределение игры · память и модули", p)
+		pp, e := processes()
+		l.probe(s, pp, e, func(pid uint32) (int, int, int, bool) {
 			c, b, ok := s.inspect(pid)
-			count += c
-			missing += b
-			m, done := s.modules(pid, observed)
+			m, done := s.modules(pid, l.observed)
 			if !done && m == 0 && s.ctx.Err() == nil {
 				s.r.Stats.Retried++
 				time.Sleep(120 * time.Millisecond)
-				m, done = s.modules(pid, observed)
+				m, done = s.modules(pid, l.observed)
 			}
-			mods += m
-			good = good && ok && done
-		}
-		if !found {
-			if samples == 0 {
-				good = false
-			}
-			break
-		}
-		samples++
-		if !s.req.Watch || s.ctx.Err() != nil {
-			break
-		}
-		s.step(fmt.Sprintf("Наблюдение · снимков %d · интервал 10 с", samples), min(44, 12+int(time.Since(start).Seconds()/60)))
-		if time.Since(start) > 2*time.Hour {
-			good = false
-			break
-		}
-		select {
-		case <-s.ctx.Done():
-			good = false
-		case <-time.After(10 * time.Second):
-		case <-s.stopWatch:
-		}
-		if s.ctx.Err() != nil {
-			break
-		}
-		select {
-		case <-s.stopWatch:
-			goto finished
-		default:
-		}
+			return c, b, m, ok && done
+		})
 	}
-finished:
-	for p, h := range observed {
-		if _, e := os.Stat(p); os.IsNotExist(e) {
-			s.add(Evidence{"", "Снимок сеанса + файловая система", "Файл модуля больше не доступен", filepath.Base(p) + " · ранее SHA-256 " + h, "Перемещение, временный модуль, обновление или карантин.", "info"})
-		}
-	}
-	s.r.Stats.Regions = int64(count)
-	s.r.Stats.Snapshots = int64(samples)
-	if !gameSeen {
-		s.source("Игровой процесс", "Запустите GTA V Legacy или выберите «После игры». Один лаунчер не считается игрой.", false)
-		return
-	}
-	s.signModules(observed)
-	s.source("Память и модули игры", fmt.Sprintf("Снимков %d · частных исполняемых областей %d · пропусков чтения %d · модулей с повторами %d", samples, count, missing, mods), good && samples > 0)
-}
-func (s *Scan) cheats() {
-	if !s.req.After {
-		s.step("Карта памяти и модули GTA V / RAGE MP", 8)
-		s.live()
-	}
+	probe(6)
 	if s.ctx.Err() != nil {
 		return
 	}
-	s.extra("Каталог SHA-256", fmt.Sprintf("Файлы %d · код %d · сборки игры %d · доверенные образы %d. Без эталонов доступны эвристики.", len(s.rules.Files), len(s.rules.Code), len(s.rules.Games), len(s.rules.Trusted)), len(s.rules.Files) > 0 && len(s.rules.Games) > 0)
-	if s.req.After {
-		s.step("Повторная сверка прежних снимков", 49)
-		s.recall()
-	}
-	s.events()
-	if s.ctx.Err() != nil {
-		return
-	}
-	s.step("Журнал Microsoft Defender", 80)
-	var d Trace
-	if power(s.ctx, defenderScript, "", s.req.Days, &d) == nil {
-		s.defender(d.Events)
-		s.r.Stats.Events += int64(len(d.Events))
-		s.extra("Microsoft Defender", fmt.Sprintf("Событий выбранных категорий %d", len(d.Events)), !d.Cut)
-	} else {
-		s.extra("Microsoft Defender", "Журнал обнаружений недоступен", false)
-	}
+	s.dependent("Каталог SHA-256", fmt.Sprintf("Файлы %d · код %d · сборки игры %d · доверенные образы %d. Без эталонов доступны эвристики.", len(s.rules.Files), len(s.rules.Code), len(s.rules.Games), len(s.rules.Trusted)), len(s.rules.Files)+len(s.rules.Games)+len(s.rules.Code)+len(s.rules.Tools)+len(s.rules.Trusted) > 0)
+
+	s.step("Сверка прежних снимков", 9)
+	s.recall()
 	if s.req.Deep && s.ctx.Err() == nil {
-		s.step("Хеши запущенных образов и файлов из PCA", 84)
+		s.step("Образы запущенных процессов", 12)
 		s.active()
-		s.step("События запуска текущего пользователя", 86)
-		s.securityStarts()
-		s.registry()
-		s.registryTraces(true, 88)
-		s.step("Следы запусков Windows", 89)
-		s.historyStores()
-		s.step("Поиск образов PE в загрузках", 91)
+		s.collect("Реестр", func() { s.registryTraces(true, 16) })
+		s.step("Следы запусков Windows", 20)
+		s.collect("История запусков", s.historyStores)
+		s.collect("PCA · журнал", s.readLaunchLog)
+		s.step("Поиск образов PE в загрузках", 24)
 		root, e := windows.KnownFolderPath(windows.FOLDERID_Downloads, 0)
 		if e == nil && localDisk(root) {
 			s.deepFolder(root)
@@ -485,28 +510,70 @@ func (s *Scan) cheats() {
 		return
 	}
 	if s.req.Analyze || s.req.Archives {
-		s.step("Проверка выбранных программ и архивов", 97)
+		s.step("Проверка выбранных программ и архивов", 32)
 		root, e := windows.KnownFolderPath(windows.FOLDERID_Downloads, 0)
 		if e != nil || !localDisk(root) {
 			root = ""
 		}
 		s.inspectLocal(root, s.archive, originalName)
 	}
+
+	probe(35)
+	if s.req.Drives && s.ctx.Err() == nil {
+		s.collect("Локальные диски", func() { s.scanDisks(l.observed) })
+	}
 	if s.req.Journal && s.ctx.Err() == nil {
-		s.step("Сопоставление переименований NTFS", 97)
-		s.readJournal()
+		s.step("Сопоставление переименований NTFS", 50)
+		s.collect("Журнал NTFS", s.readJournal)
+	}
+	probe(52)
+	if s.ctx.Err() != nil {
+		return
+	}
+	l.finalize(s)
+	observed := l.observed
+	for p, h := range observed {
+		if _, e := os.Stat(p); os.IsNotExist(e) {
+			s.add(Evidence{Time: "", Source: "Снимок сеанса + файловая система", Title: "Файл модуля больше не доступен", Fact: filepath.Base(p) + " · ранее SHA-256 " + h, Alternative: "Перемещение, временный модуль, обновление или карантин.", Kind: "info"})
+		}
+	}
+
+	if len(observed) > 0 {
+		s.signModules(observed)
+	}
+	s.collect("События Windows", s.events)
+	if s.ctx.Err() != nil {
+		return
+	}
+	s.step("Журнал Microsoft Defender", 80)
+	var d Trace
+	if power(s.ctx, defenderScript, "", s.req.Days, &d) == nil {
+		s.defender(d.Events)
+		if d.Cut {
+			s.omitPartial("alert")
+		}
+		s.defenderLinks(d.Events)
+		s.r.Stats.Events += int64(len(d.Events))
+		s.counted("Microsoft Defender", fmt.Sprintf("Событий выбранных категорий %d", len(d.Events)), len(d.Events), !d.Cut)
+	} else {
+		s.extra("Microsoft Defender", "Журнал обнаружений недоступен", false)
+	}
+	if s.req.Deep && s.ctx.Err() == nil {
+
+		s.step("Запуски текущего пользователя", 85)
+		s.collect("История драйверов", s.readDrivers)
+		s.collect("Security 4688", s.securityStarts)
+		s.collect("Security 4660", s.auditedHistory)
+		s.collect("WER", s.moreHistory)
+		s.collect("События реестра", s.collectRegEvents)
+		s.endRegistry(countHistory())
+	}
+	if s.ctx.Err() != nil {
+		return
 	}
 	s.fileLinks()
 	s.timeline()
-	if s.req.Cross {
-		i := len(s.r.Sources)
-		s.browsers()
-		for ; i < len(s.r.Sources); i++ {
-			s.r.Sources[i].Optional = true
-		}
-		s.crossLink()
-		s.zones()
-	}
+	s.sessionCoverage(Trace{Events: s.targetEvents})
 }
 func (s *Scan) integrity(h windows.Handle, base uintptr, path, hash string) {
 	var mapped, disk [4096]byte
@@ -533,14 +600,14 @@ func (s *Scan) integrity(h windows.Handle, base uintptr, path, hash string) {
 		if isGame(path) && s.trusted(hash) {
 			k = "review"
 		}
-		s.add(Evidence{"", "Заголовок PE · память и диск", "Различия в структуре образа", filepath.Base(path) + " · память " + a + " · диск " + b + " · файл " + hash, "Файл мог быть обновлён после запуска. Сверьте сборку повторно.", k})
+		s.add(Evidence{Time: "", Source: "Заголовок PE · память и диск", Title: "Различия в структуре образа", Fact: filepath.Base(path) + " · память " + a + " · диск " + b + " · файл " + hash, Alternative: "Файл мог быть обновлён после запуска. Сверьте сборку повторно.", Kind: k})
 	}
 }
 func (s *Scan) signModules(observed map[string]string) {
 	if s.ctx.Err() != nil {
 		return
 	}
-	s.step("Подписи игровых модулей", 46)
+	s.step("Подписи игровых модулей", 54)
 	sys, _ := windows.GetWindowsDirectory()
 	paths := []string{}
 	for p := range observed {
@@ -560,34 +627,32 @@ func (s *Scan) signModules(observed map[string]string) {
 	if all > 160 {
 		paths = paths[:160]
 	}
-	encoded := []string{}
 	for _, p := range paths {
-		encoded = append(encoded, base64.StdEncoding.EncodeToString([]byte(p)))
-	}
-	raw, _ := json.Marshal(encoded)
-	var result struct {
-		Items []struct{ Status, Publisher string }
-	}
-	if len(paths) > 0 && scriptInput(s.ctx, sigScript, "", 0, &result, string(raw)) == nil && len(result.Items) == len(paths) {
-		for i, v := range result.Items {
-			p := paths[i]
-			key := strings.ToLower(p) + "|" + observed[p]
-			pos, ok := s.moduleIndex[key]
-			if !ok {
-				continue
-			}
-			m := &s.r.Modules[pos]
-			m.Signature = v.Status
-			m.Signer = v.Publisher
-			if v.Status != "Unavailable" && v.Status != "" {
-				s.r.Stats.Signatures++
-			}
-			if v.Status == "HashMismatch" {
-				s.add(Evidence{"", "Authenticode · путь модуля", "Нарушена целостность подписанного файла", m.Name + " · SHA-256 " + m.Hash, "Возможны повреждение файла или обновление. Проверьте источник.", "review"})
-			}
+		if s.ctx.Err() != nil {
+			return
+		}
+		status := offlineSignature(p)
+		// During a long volume walk the file may have been replaced.
+		old := s.meta[p]
+		current, err := os.Lstat(p)
+		if err != nil || old == nil || !os.SameFile(old, current) || current.Size() != old.Size() || !current.ModTime().Equal(old.ModTime()) || observed[p] != s.files[p] {
+			continue
+		}
+		key := strings.ToLower(p) + "|" + observed[p]
+		pos, ok := s.moduleIndex[key]
+		if !ok {
+			continue
+		}
+		m := &s.r.Modules[pos]
+		m.Signature = status
+		if status != "Unavailable" {
+			s.r.Stats.Signatures++
+		}
+		if status == "HashMismatch" {
+			s.add(Evidence{Time: "", Source: "Authenticode · путь модуля", Title: "Нарушена целостность подписанного файла", Fact: m.Name + " · SHA-256 " + m.Hash, Alternative: "Возможны повреждение файла или обновление. Проверьте источник.", Kind: "review"})
 		}
 	}
-	s.extra("Подписи вне каталога Windows", fmt.Sprintf("Статус получен для %d из %d. Отсутствие подписи не доказывает нарушение.", s.r.Stats.Signatures, all), int(s.r.Stats.Signatures) == all)
+	s.counted("Подписи вне каталога Windows", fmt.Sprintf("Статус получен для %d из %d. Отсутствие подписи не доказывает нарушение.", s.r.Stats.Signatures, all), int(s.r.Stats.Signatures), int(s.r.Stats.Signatures) == all)
 }
 
 // Correlate PCA presence with independently logged access to a game and
@@ -624,8 +689,29 @@ func (s *Scan) traces(events []Event) {
 				s.activeSources = map[string]bool{}
 			}
 			s.activeSources[strings.ToLower(v.Image)] = true
-			s.add(Evidence{v.When, fmt.Sprintf("Sysmon %d · №%d + PCA + диск", v.ID, v.Record), "Нет файла процесса, обращавшегося к игре", filepath.Base(v.Image) + " · источник " + v.Guid + " · цель " + v.TargetGuid + " · отсутствие проверено " + now(), "Возможны перенос, обновление оверлея и удаление программы. PCA не устанавливает причину или время исчезновения.", "info"})
+			s.add(Evidence{Time: v.When, Source: fmt.Sprintf("Sysmon %d · №%d + PCA + диск", v.ID, v.Record), Title: "Нет файла процесса, обращавшегося к игре", Fact: filepath.Base(v.Image) + " · источник " + v.Guid + " · цель " + v.TargetGuid + " · отсутствие проверено " + now(), Alternative: "Возможны перенос, обновление оверлея и удаление программы. PCA не устанавливает причину или время исчезновения.", Kind: "info"})
 		}
 	}
-	s.extra("Контекст PCA", fmt.Sprintf("Связанных с игрой путей %d · сопоставлены с реестром и диском", reviewed), full)
+	s.counted("Контекст PCA", fmt.Sprintf("Связанных с игрой путей %d · сопоставлены с реестром и диском", reviewed), reviewed, full)
+}
+
+// CONFLICT: online chain retrieval can disclose a lookup. Use only cached data.
+func offlineSignature(path string) string {
+	p, err := windows.UTF16PtrFromString(path)
+	if err != nil || !fixedPath(path) {
+		return "Unavailable"
+	}
+	f := windows.WinTrustFileInfo{FilePath: p}
+	f.Size = uint32(unsafe.Sizeof(f))
+	d := windows.WinTrustData{UIChoice: windows.WTD_UI_NONE, UnionChoice: windows.WTD_CHOICE_FILE, FileOrCatalogOrBlobOrSgnrOrCert: unsafe.Pointer(&f), ProvFlags: windows.WTD_CACHE_ONLY_URL_RETRIEVAL | windows.WTD_REVOCATION_CHECK_NONE}
+	d.Size = uint32(unsafe.Sizeof(d))
+	switch windows.WinVerifyTrustEx(0, &windows.WINTRUST_ACTION_GENERIC_VERIFY_V2, &d) {
+	case nil:
+		return "Valid"
+	case syscall.Errno(windows.TRUST_E_BAD_DIGEST):
+		return "HashMismatch"
+	case syscall.Errno(windows.TRUST_E_NOSIGNATURE):
+		return "NotSigned"
+	}
+	return "Unavailable"
 }

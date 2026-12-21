@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -22,6 +22,7 @@ const (
 )
 
 type Request struct {
+	Drives, Memory                    bool
 	Analyze, Archives, Journal        bool
 	Baseline                          string
 	Inputs                            []Selected
@@ -29,16 +30,29 @@ type Request struct {
 	Consent, Save, Watch, MailConsent bool
 	Email                             string
 	Days                              int
-	Cross                             bool
+	Cross, BrowserHistory             bool
 	After, Deep                       bool
 	FirmwareHash                      string
 }
-type Evidence struct{ Time, Source, Title, Fact, Alternative, Kind string }
+type Evidence struct {
+	Rule                                         string
+	ObservedAt                                   string
+	TimeInferred                                 bool
+	Facts                                        []observation
+	Critical                                     []string
+	Fragile                                      bool
+	basis                                        basis
+	Run                                          int64 `json:",omitempty"`
+	Time, Source, Title, Fact, Alternative, Kind string
+	Tag                                          string `json:",omitempty"`
+}
 type Source struct {
+	State        string `json:",omitempty"`
 	Name, Detail string
 	OK, Optional bool
 }
 type Device struct {
+	Group                                                                                 string
 	Name, Class, Service, Driver, Firmware, ID, Compatible, Location, Status, Fingerprint string
 	Provider, Signer, Signed, Remapping, FirmwareDate, Bus, Problem, Parent, Profile      string
 	Partial                                                                               bool
@@ -49,8 +63,20 @@ type Module struct {
 }
 type Stats struct{ Files, Bytes, Regions, Headers, Snapshots, Events, Retried, Executables, Signatures, Trusted int64 }
 type Report struct {
+	Engine       string
+	Chain        []record
+	Outcome      string
+	Constraints  []constraint   `json:",omitempty"`
+	GhostPCI     map[string]int `json:",omitempty"`
+	Limited      bool
+	Summary      []string
+	GameState    string         `json:",omitempty"`
+	Coverage     *Coverage      `json:",omitempty"`
+	Volumes      []VolumeStats  `json:",omitempty"`
+	Registry     *RegistryAudit `json:",omitempty"`
 	Cases        []Case
 	Runs         []GameRun
+	Results      []RunResult `json:",omitempty"`
 	Board        string
 	Session      *Session
 	Build        string
@@ -67,33 +93,48 @@ type Report struct {
 	Log                                                   []string
 }
 type Scan struct {
-	previousBoard string
-	cases         map[string]*Case
-	frames        map[string]moduleFrame
-	meta          map[string]os.FileInfo
-	codes         map[string]string
-	moduleIndex   map[string]int
-	old           []Report
-	private       map[string][]time.Time
-	targetEvents  []Event
-	starts        []launchRecord
-	downloads     map[string]download
-	keywordKeys   []string
-	livePID       string
-	liveStart     time.Time
-	liveName      string
-	activeSources map[string]bool
-	stopWatch     chan struct{}
-	ctx           context.Context
-	req           Request
-	r             Report
-	rules         catalog.Rules
-	notify        func(string, int)
-	seen          map[string]bool
-	previous      []Device
-	files         map[string]string
-	checked       int
-	bytes         int64
+	trails  localTrail
+	windows []gameWindow
+
+	incompleteFrame      map[string]bool
+	driverLog            *Trace
+	stable               map[string]bool
+	moduleLimit          bool
+	priorUSN, currentUSN *journalMark
+	missing              map[string]bool
+	cycles               []lifecycle
+	regEvents            []regRemoval
+	priorRegistry        *RegistryFrame
+	previousBoard        string
+	cases                map[string]*Case
+	frames               map[string]moduleFrame
+	meta                 map[string]os.FileInfo
+	codes                map[string]string
+	moduleIndex          map[string]int
+	old                  []Report
+	private              map[string][]time.Time
+	targetEvents         []Event
+	starts               []launchRecord
+	downloads            map[string]download
+	keywordKeys          []string
+	livePID              string
+	liveStart            time.Time
+	liveName             string
+	activeSources        map[string]bool
+	archiveItems         []archiveItem
+	vanished             []vanishedModule
+	ctx                  context.Context
+	req                  Request
+	r                    Report
+	rules                catalog.Rules
+	notify               func(string, int)
+	seen                 map[string]bool
+	previous             []Device
+	files                map[string]string
+	checked              int
+	moduleReads          int
+	moduleBytes          int64
+	bytes                int64
 }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339) }
@@ -110,24 +151,43 @@ func (s *Scan) extra(n, d string, ok bool) {
 	s.r.Sources = append(s.r.Sources, Source{Name: n, Detail: d, OK: ok, Optional: true})
 }
 func (s *Scan) add(e Evidence) {
+
+	if e.Rule != "" {
+		evaluate(&e, false)
+	}
+	if e.Tag == "" && s.req.Mode == "dma" {
+		e.Tag = "hw"
+	}
+	if e.Alternative == "" {
+		e.Alternative = "Возможны обслуживание системы или обновление программ."
+	}
+	e.ObservedAt = now()
 	if e.Time == "" {
-		e.Time = now()
+		e.TimeInferred = true
+		e.Time = e.ObservedAt
 	}
 	if s.seen == nil {
 		s.seen = map[string]bool{}
 	}
-	key := e.Kind + "|" + e.Source + "|" + e.Title + "|" + e.Fact
+	key := fmt.Sprint(e.Run, "|", e.basis, "|") + e.Kind + "|" + e.Source + "|" + e.Title + "|" + e.Fact
 	if s.seen[key] {
 		return
 	}
 	s.seen[key] = true
 	if len(s.r.Evidence) >= 500 {
-		if e.Kind != "info" {
+		if rank := e.queueRank(); rank > 0 {
+			replace := -1
 			for i, existing := range s.r.Evidence {
-				if existing.Kind == "info" || (e.Kind == "confirmed" && existing.Kind != "confirmed") {
-					s.r.Evidence[i] = e
-					break
+				if existing.queueRank() < rank {
+					replace = i
+					rank = existing.queueRank()
+					if rank == 0 {
+						break
+					}
 				}
+			}
+			if replace >= 0 {
+				s.r.Evidence[replace] = e
 			}
 		}
 		if !s.seen["limit"] {
@@ -141,7 +201,11 @@ func (s *Scan) add(e Evidence) {
 func (r *Report) finish(cancel bool) {
 	r.Cancelled = cancel
 	r.End = now()
-	r.Build = "3.0.0"
+	r.Build = build
+	defer r.summarize()
+	if len(r.Sources) > 0 && (r.Mode == "game" || r.Mode == "dma") {
+		r.tally()
+	}
 	sort.SliceStable(r.Evidence, func(i, j int) bool { return parseTime(r.Evidence[i].Time).Before(parseTime(r.Evidence[j].Time)) })
 	required := 0
 	r.Complete = !cancel
@@ -153,7 +217,10 @@ func (r *Report) finish(cancel bool) {
 	}
 	r.Complete = r.Complete && required > 0
 	r.Status = ""
-	if r.Complete {
+	if r.Coverage != nil && (r.Coverage.Partial+r.Coverage.Unavailable > 0) {
+		r.Limited = true
+	}
+	if r.Complete && !r.Limited {
 		r.Status = green
 	}
 	for _, v := range r.Evidence {
@@ -167,18 +234,23 @@ func (r *Report) finish(cancel bool) {
 	}
 }
 func (s *Scan) match(hash, src, at, stage, detail string, inGame bool) {
+	s.matchRun(hash, src, at, stage, detail, inGame, 0)
+}
+func (s *Scan) matchRun(hash, src, at, stage, detail string, inGame bool, run int64) {
 	if item, ok := s.rules.Tools[hash]; ok && !s.trusted(hash) {
-		s.add(Evidence{at, src, stage + " · " + item.Name, detail + " · " + hash + " · " + item.Reference, "Проверьте назначение инструмента. Совпадение не доказывает участие в игре.", "review"})
+		s.add(Evidence{Run: run, Time: at, Source: src, Title: stage + " · " + item.Name, Fact: detail + " · " + hash + " · " + item.Reference, Alternative: "Проверьте назначение инструмента. Совпадение не доказывает участие в игре.", Kind: "review"})
 	}
 	rule, ok := s.rules.Files[hash]
 	if !ok {
 		return
 	}
+	proof := single
 	k := "review"
 	if inGame && s.r.Publisher != "" {
 		k = "confirmed"
+		proof = signedLoad
 	}
-	s.add(Evidence{at, src, stage + " · " + rule.Name, detail + " · SHA-256 " + hash + " · " + rule.Reference, "Проверьте происхождение сигнатуры, сеанс, подлинность журнала и назначение файла. Загрузка модуля не доказывает применение функции.", k})
+	s.add(Evidence{Run: run, basis: proof, Time: at, Source: src, Title: stage + " · " + rule.Name, Fact: detail + " · SHA-256 " + hash + " · " + rule.Reference, Alternative: "Проверьте происхождение сигнатуры, сеанс, подлинность журнала и назначение файла. Загрузка модуля не доказывает применение функции.", Kind: k})
 }
 func isGame(path string) bool {
 	n := strings.ToLower(filepath.Base(strings.ReplaceAll(path, "\\", "/")))
@@ -207,9 +279,21 @@ func (s *Scan) file(path, origin string) (string, bool) {
 		s.codes = map[string]string{}
 	}
 	if old, ok := s.meta[path]; ok && e == nil && os.SameFile(info, old) && info.Size() == old.Size() && info.ModTime().Equal(old.ModTime()) {
-		return s.files[path], true
+		// Re-read matching signed images for the next game snapshot.
+		// A cached digest cannot establish a second observation of on-disk bytes.
+		hash := s.files[path]
+		_, bad := s.rules.Files[hash]
+		_, game := s.rules.Games[hash]
+		if origin != "Путь модуля игры" || !validHash(s.r.Publisher) || (!game && !bad) {
+			return hash, true
+		}
 	}
-	if e != nil || !info.Mode().IsRegular() || info.Size() > 512<<20 || s.bytes+info.Size() > 4<<30 || s.checked >= 5000 {
+	// Reserve a separate allowance for a game launched after the disk checks.
+	reads, used := &s.checked, &s.bytes
+	if origin == "Путь модуля игры" {
+		reads, used = &s.moduleReads, &s.moduleBytes
+	}
+	if e != nil || !info.Mode().IsRegular() || info.Size() > 512<<20 || *used+info.Size() > 4<<30 || *reads >= 5000 {
 		return "", false
 	}
 	f, e := os.Open(path)
@@ -242,19 +326,27 @@ func (s *Scan) file(path, origin string) (string, bool) {
 		return "", false
 	}
 	sum := hex.EncodeToString(h.Sum(nil))
+	codeDigest := codeHash(f, total)
+	current, err := os.Lstat(path)
+	if err != nil || !os.SameFile(i, current) || current.Size() != total || !current.ModTime().Equal(i.ModTime()) {
+		return "", false
+	}
 	s.files[path] = sum
 	s.meta[path] = i
-	s.codes[path] = codeHash(f, total)
+	s.codes[path] = codeDigest
 	if code := s.codes[path]; code != "" {
+		if s.req.Deep && origin != "Путь модуля игры" {
+			s.nameSignal(path, "", sum, "", origin)
+		}
 		s.r.Stats.Executables++
 		if rule, ok := s.rules.Code[code]; ok && !s.trusted(sum) {
-			s.add(Evidence{"", origin, "Совпали исполняемые секции · " + rule.Name, filepath.Base(path) + " · код " + code + " · файл " + sum + " · " + rule.Reference, "Совместное использование библиотеки или одинаковые сборки. Запуск не доказан.", "review"})
+			s.add(Evidence{Time: "", Source: origin, Title: "Совпали исполняемые секции · " + rule.Name, Fact: filepath.Base(path) + " · код " + code + " · файл " + sum + " · " + rule.Reference, Alternative: "Совместное использование библиотеки или одинаковые сборки. Запуск не доказан.", Kind: "review"})
 		}
 	}
 	s.r.Stats.Files++
 	s.r.Stats.Bytes += total
-	s.checked++
-	s.bytes += total
+	(*reads)++
+	*used += total
 	s.match(sum, origin, "", "Файл на диске", filepath.Base(path), false)
 	return sum, true
 }
@@ -296,6 +388,9 @@ func fingerprint(d Device) string {
 func (s *Scan) hardware(list []Device) {
 	partial, firm := 0, 0
 	for _, d := range list {
+		if d.ID == "" || d.Compatible == "" {
+			d.Partial = true
+		}
 		d.Fingerprint = fingerprint(d)
 		s.deviceSignals(&d)
 		s.dmaSignals(d)
@@ -307,11 +402,11 @@ func (s *Scan) hardware(list []Device) {
 		}
 		s.r.Devices = append(s.r.Devices, d)
 		if rule, ok := s.rules.Devices[d.Fingerprint]; ok && !d.Partial && d.ID != "" && d.Compatible != "" {
-			s.add(Evidence{"", "PnP · PCI", rule.Name, d.Name + " · " + d.Fingerprint + " · " + rule.Reference, "Одинаковые контроллеры, подмена дескрипторов или штатная FPGA. Требуется аппаратная верификация.", "review"})
+			s.add(Evidence{Time: "", Source: "PnP · PCI", Title: rule.Name, Fact: d.Name + " · " + d.Fingerprint + " · " + rule.Reference, Alternative: "Одинаковые контроллеры, подмена дескрипторов или штатная FPGA. Требуется аппаратная верификация.", Kind: "review"})
 		}
 		for _, old := range s.previous {
-			if d.Location != "" && old.Location == d.Location && old.Fingerprint != d.Fingerprint {
-				s.add(Evidence{"", "Сравнение PCI", d.Name, "В том же расположении ранее был профиль " + old.Fingerprint + " · сейчас " + d.Fingerprint, "Обновление драйвера, BIOS или замена оборудования.", "info"})
+			if !d.Partial && !old.Partial && d.Location != "" && old.Location == d.Location && old.Fingerprint != d.Fingerprint {
+				s.add(Evidence{Time: "", Source: "Сравнение PCI", Title: d.Name, Fact: "В том же расположении ранее был профиль " + old.Fingerprint + " · сейчас " + d.Fingerprint, Alternative: "Обновление драйвера, BIOS или замена оборудования.", Kind: "info"})
 				break
 			}
 		}
@@ -319,8 +414,8 @@ func (s *Scan) hardware(list []Device) {
 	s.dmaGroups(list)
 	s.source("Устройства PCI", fmt.Sprintf("Устройств %d · неполных профилей %d", len(list), partial), len(list) > partial)
 	s.extra("Все свойства PCI", fmt.Sprintf("Полностью прочитано профилей %d из %d", len(list)-partial, len(list)), len(list) > 0 && partial == 0)
-	s.extra("Метаданные прошивок", fmt.Sprintf("Версию сообщили %d из %d. Содержимое FPGA не считывается.", firm, len(list)), len(list) > 0 && firm == len(list))
-	s.extra("Эталонные профили", fmt.Sprintf("Подписанных правил %d", len(s.rules.Devices)), len(s.rules.Devices) > 0)
+	s.availability("Метаданные прошивок", fmt.Sprintf("Версию сообщили %d из %d. Содержимое FPGA не считывается.", firm, len(list)), map[bool]string{true: checked, false: notApplicable}[firm > 0])
+	s.dependent("Эталонные профили", fmt.Sprintf("Подписанных правил %d", len(s.rules.Devices)), len(s.rules.Devices) > 0)
 }
 
 func headerDigest(b []byte) string { return catalog.Digest(b) }

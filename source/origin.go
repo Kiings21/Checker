@@ -50,13 +50,31 @@ type moduleFrame struct {
 
 // Compare only completed enumerations for the same process lifetime.
 func (s *Scan) compareFrames(key, at string, current map[string]string, complete bool) {
-	if !complete || !s.req.Watch || key == "" || len(current) == 0 {
+	if !complete && key != "" {
+		if s.incompleteFrame == nil {
+			s.incompleteFrame = map[string]bool{}
+		}
+		s.incompleteFrame[key] = true
+	}
+	if !complete || !(s.req.Mode == "game" && s.req.Memory) || key == "" || len(current) == 0 {
 		return
 	}
 	if s.frames == nil {
 		s.frames = map[string]moduleFrame{}
 	}
 	old := s.frames[key]
+	for k := range s.stable {
+		if strings.HasPrefix(k, key+"|") {
+			delete(s.stable, k)
+		}
+	}
+	if !s.incompleteFrame[key] {
+		s.repeatedModule(key, old, current, at)
+		if old.at != "" && len(s.rules.Files) > 0 {
+			s.catalogFrame(old, current, at)
+		}
+	}
+	delete(s.incompleteFrame, key)
 	s.frames[key] = moduleFrame{at, current}
 	if old.at == "" {
 		return
@@ -69,7 +87,8 @@ func (s *Scan) compareFrames(key, at string, current map[string]string, complete
 	}
 	sort.Strings(missing)
 	for _, p := range missing {
-		s.add(Evidence{at, "Снимки модулей · " + key, "Модуль исчез из списка процесса", basename(p) + " · был виден " + old.at + " · отсутствует " + at + " · прежний SHA-256 файла " + old.files[p], "Обычная выгрузка, обновление или перезагрузка плагина. Точное время и причина не установлены.", "info"})
+		s.vanished = append(s.vanished, vanishedModule{old.at, at, p, old.files[p]})
+		s.add(Evidence{Time: at, Source: "Снимки модулей · " + key, Title: "Модуль исчез из списка процесса", Fact: basename(p) + " · был виден " + old.at + " · отсутствует " + at + " · прежний SHA-256 файла " + old.files[p], Alternative: "Обычная выгрузка, обновление или перезагрузка плагина. Точное время и причина не установлены.", Kind: "info"})
 	}
 }
 

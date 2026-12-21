@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"os"
 	"strings"
 	"testing"

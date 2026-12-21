@@ -10,10 +10,12 @@ import (
 )
 
 type GameRun struct {
+	Record                                int64 `json:",omitempty"`
 	Start, End, Game, Source, GUID        string
 	Early, Before, Contacts, Loads, After int
 }
 type Case struct {
+	product                           string
 	Name, Hash                        string
 	Observations                      []SessionRow
 	Sessions                          int
@@ -63,6 +65,7 @@ func (s *Scan) investigations() {
 	}
 	ev := append([]Event(nil), s.targetEvents...)
 	sort.SliceStable(ev, func(i, j int) bool { return ev[i].Record < ev[j].Record })
+	windows := lifetimes(ev)
 	games := map[string]Event{}
 	end := map[string]Event{}
 	orig := map[string]Event{}
@@ -74,7 +77,7 @@ func (s *Scan) investigations() {
 		}
 		if v.ID == 1 && !v.OtherUser {
 			orig[v.Guid] = v
-			if gameImage(v.Image) {
+			if gameImage(v.Image) && knownActor(v.Guid) && !windows[v.Guid].invalid {
 				games[v.Guid] = v
 				list = append(list, v)
 			}
@@ -89,11 +92,12 @@ func (s *Scan) investigations() {
 		list = list[len(list)-40:]
 		s.extra("История сеансов", "Показаны 40 последних запусков Sysmon.", false)
 	}
+	var contacts []gameContact
 	for i := len(list) - 1; i >= 0; i-- {
 		g := list[i]
 		start := parseTime(g.When)
 		stop := parseTime(end[g.Guid].When)
-		r := GameRun{Start: g.When, End: end[g.Guid].When, Game: basename(g.Image), Source: sysref(g), GUID: g.Guid}
+		r := GameRun{Record: g.Record, Start: g.When, End: end[g.Guid].When, Game: basename(g.Image), Source: sysref(g), GUID: g.Guid}
 		touched := map[string]Event{}
 		for _, v := range ev {
 			if s.ctx.Err() != nil {
@@ -114,21 +118,19 @@ func (s *Scan) investigations() {
 				continue
 			}
 			if v.ID == 23 || v.ID == 26 {
-				x, ok := touched[v.Hash]
-				if !ok || !validHash(v.Hash) || !strings.EqualFold(v.File, firstNonEmpty(x.Module, x.Image)) || t.Before(parseTime(x.When)) {
+				x, ok := touched[fileKey(v.File, v.Hash)]
+				if !ok || v.Record <= x.Record || !validHash(v.Hash) || t.Before(parseTime(x.When)) {
 					continue
 				}
 				after := !stop.IsZero() && t.After(stop)
 				if after && t.Sub(stop) > 30*time.Minute || stop.IsZero() && t.Sub(parseTime(x.When)) > time.Hour {
 					continue
 				}
-				detail := "Связанное удаление · " + basename(v.Image)
 				if after {
 					r.After++
-					detail += " · после выхода"
 				}
-				c := s.dossier(v.File, v.Hash)
-				c.note(v.When, sysref(v), detail, v.File)
+				s.relatedRemoval(x, v, v.Hash, g, after)
+				delete(touched, fileKey(v.File, v.Hash))
 				continue
 			}
 			if !stop.IsZero() && (t.After(stop) || v.Record >= end[g.Guid].Record) {
@@ -140,7 +142,7 @@ func (s *Scan) investigations() {
 				}
 				r.Loads++
 				if validHash(v.Hash) {
-					touched[v.Hash] = v
+					touched[fileKey(v.Module, v.Hash)] = v
 				}
 				_, listed := s.rules.Files[v.Hash]
 				_, downloaded := s.downloads[v.Hash]
@@ -166,8 +168,15 @@ func (s *Scan) investigations() {
 				continue
 			}
 			r.Contacts++
+			if s.deepGame() && validHash(x.Hash) && !s.trusted(x.Hash) && !isGame(x.Image) && (v.ID == 8 || writeAccess(v.Access)) {
+				contacts = append(contacts, gameContact{x, v, g})
+			}
 			if validHash(x.Hash) {
-				touched[x.Hash] = v
+				key := fileKey(x.Image, x.Hash)
+				prior := touched[key]
+				if v.ID == 8 || prior.ID != 8 && (writeAccess(v.Access) || !writeAccess(prior.Access)) {
+					touched[key] = v
+				}
 			}
 			c := s.dossier(x.Image, x.Hash)
 			c.link(g.Guid)
@@ -179,6 +188,14 @@ func (s *Scan) investigations() {
 		}
 		s.r.Runs = append(s.r.Runs, r)
 	}
+	if s.req.Deep {
+		s.preGameRemovals(ev, list)
+		if s.deepGame() {
+			s.reviewContacts(contacts)
+			s.linkCleanup(contacts, ev)
+		}
+	}
+	s.archiveLinks(contacts)
 	repeats := map[string]map[string]bool{}
 	for _, v := range ev {
 		if !s.req.Deep || v.ID != 1 || v.OtherUser || !validHash(v.Hash) || isGame(v.Image) || systemPath(v.Image) || s.trusted(v.Hash) {
@@ -275,9 +292,13 @@ func (s *Scan) investigations() {
 		if d, ok := s.downloads[c.Hash]; ok {
 			c.note(d.At, d.Profile, "Загрузка · "+d.Domain, c.Name)
 		}
+		if c.linked && c.product != "" && validHash(c.Hash) && !s.trusted(c.Hash) {
+			c.review = true
+			s.add(Evidence{Time: "", Source: "Сопоставление названия и Sysmon", Title: "Связь с игрой · " + c.product, Fact: c.Name + " · SHA-256 " + c.Hash + " · см. карточку программы", Alternative: "Идентичные байты связаны с сеансом. Название может быть подложным. Проверьте происхождение файла вручную.", Kind: "review"})
+		}
 		if c.linked && c.feature && c.specific && validHash(c.Hash) && !s.trusted(c.Hash) {
 			c.review = true
-			s.add(Evidence{"", "Сопоставление SHA-256 и Sysmon", "Программа с признаками автоматизации связана с игрой", c.Name + " · " + c.Hash + " · см. карточку программы", "Может быть оверлеем или инструментом доступности. Статический анализ не доказывает применение функции.", "review"})
+			s.add(Evidence{Time: "", Source: "Сопоставление SHA-256 и Sysmon", Title: "Программа с признаками автоматизации связана с игрой", Fact: c.Name + " · " + c.Hash + " · см. карточку программы", Alternative: "Может быть оверлеем или инструментом доступности. Статический анализ не доказывает применение функции.", Kind: "review"})
 		}
 		if len(c.Observations) == 0 {
 			continue
@@ -310,5 +331,5 @@ func (s *Scan) investigations() {
 			cut = true
 		}
 	}
-	s.extra("Сеансы и программы", fmt.Sprintf("Запусков Sysmon %d · карточек %d. До 100 карточек и 80 записей в каждой.", len(list), n), !cut && len(list) > 0)
+	s.counted("Сеансы и программы", fmt.Sprintf("Запусков Sysmon %d · карточек %d. До 100 карточек и 80 записей в каждой.", len(list), n), len(list), !cut)
 }

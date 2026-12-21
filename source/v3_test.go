@@ -4,7 +4,7 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"fmt"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"os"
 	"strings"
 	"testing"

@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"os"
 	"strings"
 	"testing"

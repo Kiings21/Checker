@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"os"
 	"sort"
 	"strings"
@@ -161,7 +161,7 @@ func (s *Scan) keywordHit(text string) (string, catalog.Entry, bool) {
 			return k, set[k], true
 		}
 	}
-	return "", catalog.Entry{}, false
+	return s.compound(l)
 }
 
 func stamp(t time.Time) string {
@@ -196,6 +196,12 @@ func (s *Scan) regTraces(items []regItem) {
 		if it.Dated && !it.When.IsZero() && it.When.Before(cutoff) {
 			continue
 		}
+		if s.req.Mode == "dma" {
+			name := strings.ToLower(it.Name + " " + it.Company)
+			if strings.Contains(name, "ftdi") && strings.Contains(name, "d3xx") {
+				s.hw(time.Time{}, "Реестр · программы", "Компонент FTDI D3XX", "Возможна работа с USB-оборудованием", "info")
+			}
+		}
 		text := basename(it.Path) + " " + basename(it.Name) + " " + it.Company
 		if it.Path == "" && it.Source == "UserAssist" && programArtifact(it.Name) {
 			it.Path = it.Name
@@ -207,6 +213,11 @@ func (s *Scan) regTraces(items []regItem) {
 		if s.req.Mode != "dma" && programArtifact(it.Path) && fixedPath(it.Path) {
 			if _, e := os.Stat(it.Path); e == nil {
 				exists = true
+			} else if os.IsNotExist(e) && userArea(it.Path) {
+				if s.missing == nil {
+					s.missing = map[string]bool{}
+				}
+				s.missing[lowerPath(it.Path)] = true
 			}
 		}
 		if s.ctx != nil && exists && strings.HasSuffix(strings.ToLower(it.Path), ".exe") && !systemPath(it.Path) {
@@ -234,7 +245,7 @@ func (s *Scan) regTraces(items []regItem) {
 			if it.When.IsZero() {
 				fact += " · время записи неизвестно, указано время проверки"
 			}
-			s.add(Evidence{stamp(it.When), "Реестр · " + it.Source, "Совпадение с ключевым словом", fact, "Совпадение идёт по подстроке: возможны программа или сайт с похожим названием, архив или тестовая сборка. Запись не доказывает использование в игре.", "info"})
+			s.add(Evidence{Time: stamp(it.When), Source: "Реестр · " + it.Source, Title: "Совпадение с ключевым словом", Fact: fact, Alternative: "Совпадение идёт по подстроке: возможны программа или сайт с похожим названием, архив или тестовая сборка. Запись не доказывает использование в игре.", Kind: "info"})
 			continue
 		}
 		if it.Path != "" && !exists && userArea(it.Path) && strings.HasSuffix(strings.ToLower(it.Path), ".exe") && fixedPath(it.Path) {
@@ -246,7 +257,7 @@ func (s *Scan) regTraces(items []regItem) {
 	}
 	if len(gone) >= 5 {
 
-		s.add(Evidence{"", "Реестр · следы запусков", "Недоступные пути программ в реестре", fmt.Sprintf("Записей %d", len(gone)), "Установщики и портативные программы часто удаляют. Много таких записей сразу заслуживает сопоставления с журналами и загрузками.", "info"})
+		s.add(Evidence{Time: "", Source: "Реестр · следы запусков", Title: "Недоступные пути программ в реестре", Fact: fmt.Sprintf("Записей %d", len(gone)), Alternative: "Установщики и портативные программы часто удаляют. Много таких записей сразу заслуживает сопоставления с журналами и загрузками.", Kind: "info"})
 	}
 	s.extra("Совпадения по реестру", fmt.Sprintf("Просмотрено %d записей · совпало с ключевыми словами %d", len(items), hits), len(items) > 0)
 }
@@ -264,7 +275,7 @@ func firstNonEmpty(v ...string) string {
 func (s *Scan) regGaps(st regStats) {
 	if st.InstallAge < 7*24*time.Hour {
 		if st.InstallAge > 0 {
-			s.add(Evidence{"", "Реестр · установка Windows", "Система установлена недавно", fmt.Sprintf("Возраст установки около %d дн.", int(st.InstallAge.Hours()/24)), "Переустановка обычна. Отсутствие истории после неё не странно, но удаляет прежние следы.", "info"})
+			s.add(Evidence{Time: "", Source: "Реестр · установка Windows", Title: "Система установлена недавно", Fact: fmt.Sprintf("Возраст установки около %d дн.", int(st.InstallAge.Hours()/24)), Alternative: "Переустановка обычна. Отсутствие истории после неё не странно, но удаляет прежние следы.", Kind: "info"})
 		}
 		return
 	}
@@ -282,9 +293,10 @@ func (s *Scan) regGaps(st regStats) {
 		empty = append(empty, "PCA")
 	}
 	if len(empty) >= 3 {
-		s.add(Evidence{"", "Реестр · история запусков", "Хранилища следов запуска пусты", fmt.Sprintf("Пусто или почти пусто: %s · возраст установки около %d дн.", strings.Join(empty, ", "), int(st.InstallAge.Hours()/24)), "Очистка приватности, чистильщики, сброс профиля и корпоративные политики дают тот же эффект. Сравните с журналами событий и датой установки.", "info"})
+		s.r.Limited = true
+		s.add(Evidence{Time: "", Tag: "cleanup", Source: "Реестр · история запусков", Title: "Хранилища следов запуска пусты", Fact: fmt.Sprintf("Пусто или почти пусто: %s · возраст установки около %d дн.", strings.Join(empty, ", "), int(st.InstallAge.Hours()/24)), Alternative: "Очистка приватности, чистильщики, сброс профиля и корпоративные политики дают тот же эффект. Сравните с журналами событий и датой установки.", Kind: "info"})
 	} else if len(empty) > 0 {
-		s.add(Evidence{"", "Реестр · история запусков", "Часть хранилищ следов пуста", strings.Join(empty, ", "), "Параметры приватности и обычная чистка диска.", "info"})
+		s.add(Evidence{Time: "", Tag: "cleanup", Source: "Реестр · история запусков", Title: "Часть хранилищ следов пуста", Fact: strings.Join(empty, ", "), Alternative: "Параметры приватности и обычная чистка диска.", Kind: "info"})
 	}
 }
 
@@ -348,22 +360,22 @@ func (s *Scan) driverTraces(list []regDriver, windir string) {
 			if present {
 				state = "файл на месте"
 			}
-			s.add(Evidence{when, "Реестр · службы", "Имя драйвера из списка наблюдения", fmt.Sprintf("%s · служба %s · %s · запуск %d · %s", rule.Name, d.Name, state, d.Start, rule.Reference), "Такие драйверы ставят легитимные утилиты производителей. Опасна загрузка при чужой программе, а не сам файл.", k})
+			s.add(Evidence{Time: when, Source: "Реестр · службы", Title: "Имя драйвера из списка наблюдения", Fact: fmt.Sprintf("%s · служба %s · %s · запуск %d · %s", rule.Name, d.Name, state, d.Start, rule.Reference), Alternative: "Такие драйверы ставят легитимные утилиты производителей. Опасна загрузка при чужой программе, а не сам файл.", Kind: k})
 			continue
 		}
 		if k, rule, ok := s.keywordHit(d.Name + " " + path); ok {
 			odd++
-			s.add(Evidence{when, "Реестр · службы", "Служба совпала с ключевым словом", rule.Name + " · «" + k + "» · " + d.Name + " · " + base, "Совпадение по подстроке. Проверьте происхождение драйвера.", "info"})
+			s.add(Evidence{Time: when, Source: "Реестр · службы", Title: "Служба совпала с ключевым словом", Fact: rule.Name + " · «" + k + "» · " + d.Name + " · " + base, Alternative: "Совпадение по подстроке. Проверьте происхождение драйвера.", Kind: "info"})
 			continue
 		}
 		if d.Type == 1 && path != "" {
 			switch {
 			case userArea(path):
 				odd++
-				s.add(Evidence{when, "Реестр · службы", "Драйвер запускается из пользовательской папки", d.Name + " · " + base, "Игровые античиты и утилиты разработчика тоже ставят драйверы, но редко из профиля пользователя.", "info"})
+				s.add(Evidence{Time: when, Source: "Реестр · службы", Title: "Драйвер запускается из пользовательской папки", Fact: d.Name + " · " + base, Alternative: "Игровые античиты и утилиты разработчика тоже ставят драйверы, но редко из профиля пользователя.", Kind: "info"})
 			case !present && d.Written.After(recent) && d.Start == 3:
 				odd++
-				s.add(Evidence{when, "Реестр · службы", "Запись службы менялась, файл недоступен", d.Name + " · " + base, "Бывает после удаления программы. Совпадение с другими признаками усиливает подозрение.", "info"})
+				s.add(Evidence{Time: when, Source: "Реестр · службы", Title: "Запись службы менялась, файл недоступен", Fact: d.Name + " · " + base, Alternative: "Бывает после удаления программы. Совпадение с другими признаками усиливает подозрение.", Kind: "info"})
 			}
 		}
 	}

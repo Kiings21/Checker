@@ -1,11 +1,11 @@
 package main
 
 import (
-	"nova/internal/peid"
+	"nova/source/internal/peid"
 
 	"fmt"
 	"io"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"path/filepath"
 	"strings"
 	"time"
@@ -29,16 +29,21 @@ func (s *Scan) remember(path, hash string) {
 		return
 	}
 	if len(s.r.Modules) >= 1500 {
+		if !s.moduleLimit {
+			s.availability("Список модулей", "Достигнут предел 1500 модулей.", partial)
+			s.moduleLimit = true
+		}
 		return
 	}
+	s.nameSignal(path, "", hash, "", "Снимок игры")
 	s.moduleIndex[key] = len(s.r.Modules)
-	s.r.Modules = append(s.r.Modules, Module{Name: filepath.Base(path), Hash: hash, Code: s.codes[path], First: now(), Last: now(), Samples: 1})
+	s.r.Modules = append(s.r.Modules, Module{Name: basename(path), Hash: hash, Code: s.codes[path], First: now(), Last: now(), Samples: 1})
 	if s.trusted(hash) {
 		s.r.Stats.Trusted++
 	}
 	if isGame(path) && len(s.rules.Games) > 0 {
 		if _, ok := s.rules.Games[hash]; !ok {
-			s.add(Evidence{"", "Сборки игры", "Версия вне каталога", filepath.Base(path) + " · " + hash, "Новая сборка или другой клиент. Само по себе не нарушение.", "info"})
+			s.add(Evidence{Time: "", Source: "Сборки игры", Title: "Версия вне каталога", Fact: filepath.Base(path) + " · " + hash, Alternative: "Новая сборка или другой клиент. Само по себе не нарушение.", Kind: "info"})
 		}
 	}
 }
@@ -51,22 +56,23 @@ func (s *Scan) recall() {
 			}
 			total++
 			src := "Сохранённый снимок " + rep.ID
+			s.nameSignal(m.Name, "", m.Hash, m.Last, src)
 			s.match(m.Hash, src, m.Last, "Ранее наблюдался путь модуля", m.Name, false)
 			if rule, ok := s.rules.Code[m.Code]; ok && !s.trusted(m.Hash) {
-				s.add(Evidence{m.Last, src, "Совпадение кода · " + rule.Name, m.Name + " · " + m.Code + " · " + rule.Reference, "Сравнение с прежним снимком диска. Проверьте происхождение файла.", "review"})
+				s.add(Evidence{Time: m.Last, Source: src, Title: "Совпадение кода · " + rule.Name, Fact: m.Name + " · " + m.Code + " · " + rule.Reference, Alternative: "Сравнение с прежним снимком диска. Проверьте происхождение файла.", Kind: "review"})
 			}
 		}
 	}
-	s.extra("Повторная сверка снимков", fmt.Sprintf("Отчётов %d · записей модулей %d", len(s.old), total), total > 0)
+	s.dependent("Повторная сверка снимков", fmt.Sprintf("Отчётов %d · записей модулей %d", len(s.old), total), total > 0)
 }
 func (s *Scan) deviceSignals(d *Device) {
 	fields := []string{d.Fingerprint, d.Provider, d.Signer, d.Driver, d.FirmwareDate, d.Remapping, d.Parent}
 	d.Profile = catalog.Digest([]byte(strings.Join(fields, "\x00")))
 	if rule, ok := s.rules.Devices[d.Profile]; ok && !d.Partial && d.ID != "" && d.Compatible != "" {
-		s.add(Evidence{"", "Расширенный профиль PCI", rule.Name, d.Name + " · " + d.Profile + " · " + rule.Reference, "Проверьте само устройство. Совместимое оборудование может сообщать те же свойства.", "review"})
+		s.add(Evidence{Time: "", Source: "Расширенный профиль PCI", Title: rule.Name, Fact: d.Name + " · " + d.Profile + " · " + rule.Reference, Alternative: "Проверьте само устройство. Совместимое оборудование может сообщать те же свойства.", Kind: "review"})
 	}
 	for _, old := range s.previous {
-		if d.Location == "" || d.Location != old.Location || old.ID != d.ID || d.ID == "" {
+		if d.Partial || old.Partial || d.Location == "" || d.Location != old.Location || old.ID != d.ID || d.ID == "" {
 			continue
 		}
 		var changes []string
@@ -80,7 +86,7 @@ func (s *Scan) deviceSignals(d *Device) {
 			if old.Signed == "True" && d.Signed == "False" && old.Firmware != "" && d.Firmware != "" && d.Firmware != old.Firmware && old.Service != d.Service && d.Service != "" && old.Service != "" && !d.Partial {
 				k = "review"
 			}
-			s.add(Evidence{"", "PnP + предыдущий снимок", d.Name + " · изменились свойства", strings.Join(changes, " · "), "Проверьте историю обновлений и совместимость устройств. Свойства не доказывают работу DMA-чита.", k})
+			s.add(Evidence{Time: "", Source: "PnP + предыдущий снимок", Title: d.Name + " · изменились свойства", Fact: strings.Join(changes, " · "), Alternative: "Проверьте историю обновлений и совместимость устройств. Свойства не доказывают работу DMA-чита.", Kind: k})
 		}
 		break
 	}
@@ -91,9 +97,9 @@ func (s *Scan) firmware() {
 		return
 	}
 	s.r.FirmwareHash = digest
-	s.extra("Выбранный образ прошивки", fmt.Sprintf("SHA-256 %s · эталонов %d", digest, len(s.rules.Firmware)), len(s.rules.Firmware) > 0)
+	s.dependent("Выбранный образ прошивки", fmt.Sprintf("SHA-256 %s · эталонов %d", digest, len(s.rules.Firmware)), len(s.rules.Firmware) > 0)
 	if entry, ok := s.rules.Firmware[digest]; ok {
-		s.add(Evidence{"", "Локальный файл прошивки", entry.Name, digest + " · " + entry.Reference, "Совпал выбранный файл. Установка на плату не подтверждена.", "review"})
+		s.add(Evidence{Time: "", Source: "Локальный файл прошивки", Title: entry.Name, Fact: digest + " · " + entry.Reference, Alternative: "Совпал выбранный файл. Установка на плату не подтверждена.", Kind: "review"})
 	}
 }
 
@@ -122,7 +128,7 @@ func (s *Scan) checkManifest(image string, frame map[string]string, at, source s
 			}
 		}
 		if !ok {
-			s.add(Evidence{at, source, "Версия DLL вне манифеста сборки", name + " · SHA-256 " + actual + " · сборка " + hash, "Проверьте версию клиента, разрешённые модификации и дату обновления. Несовпадение не доказывает применение чита.", "review"})
+			s.add(Evidence{Time: at, Source: source, Title: "Версия DLL вне манифеста сборки", Fact: name + " · SHA-256 " + actual + " · сборка " + hash, Alternative: "Проверьте версию клиента, разрешённые модификации и дату обновления. Несовпадение не доказывает применение чита.", Kind: "review"})
 		}
 	}
 }

@@ -123,13 +123,13 @@ func (s *Scan) compareBoard(prior string) {
 				compared++
 				if old != d.Profile {
 					delta++
-					s.add(Evidence{"", "Импорт отчёта PCI", "Различие профилей · " + d.Name, old + " → " + d.Profile, "Файл сравнения не заверен. Возможна замена платы или драйвера.", "info"})
+					s.add(Evidence{Time: "", Source: "Импорт отчёта PCI", Title: "Различие профилей · " + d.Name, Fact: old + " → " + d.Profile, Alternative: "Файл сравнения не заверен. Возможна замена платы или драйвера.", Kind: "info"})
 				}
 			}
 		}
 		s.extra("Сравнение с файлом", fmt.Sprintf("Совпавших расположений %d · различий %d", compared, delta), compared > 0)
 	}
 	if s.r.Board != "" && prior != "" && prior != s.r.Board {
-		s.add(Evidence{"", "Платформа", "Изменилась модель платы или версия BIOS", "Параметры отличаются от предыдущего отчёта", "Возможна замена платы, обновление BIOS или другой компьютер. Обход блокировки не установлен.", "info"})
+		s.add(Evidence{Time: "", Source: "Платформа", Title: "Изменилась модель платы или версия BIOS", Fact: "Параметры отличаются от предыдущего отчёта", Alternative: "Возможна замена платы, обновление BIOS или другой компьютер. Обход блокировки не установлен.", Kind: "info"})
 	}
 }

@@ -1,240 +1,314 @@
-'use strict';
-const $=q=>document.querySelector(q), article=$('article'), secret=location.hash.slice(1)||history.state?.nova||"";
-history.replaceState({nova:secret},'','/');
-const escapeMap={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>escapeMap[c]);
+'use strict'
+const $=q=>document.querySelector(q), main=$('main'),dlg=$('dialog'),token=location.hash.slice(1)||history.state?.nova||''
+history.replaceState({nova:token},'','/')
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])).replace(/[\u202a-\u202e\u2066-\u2069]/g,'')
 const paths={
- shield:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6',
- scan:'M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M2 12h20',
- time:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2',
- db:'M4 6a8 3.5 0 1 0 16 0 8 3.5 0 1 0-16 0v12a8 3.5 0 0 0 16 0V6M4 12a8 3.5 0 0 0 16 0',
- chip:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
- globe:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20',
- lock:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3M12 14v3',
- right:'m9 6 6 6-6 6',back:'M20 12H4m7-7-7 7 7 7',download:'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',start:'M5 12h14m-6-6 6 6-6 6',
- info:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 11v5m0-9v.4'
-};
-const icon=(k,n=18)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`;
-const modes={game:['shield','Проверка на читы','Игра и следы запуска','Анализ игры','Память GTA V Legacy, модули RAGE MP и сохранившиеся события Windows.'],dma:['chip','Проверка на DMA','Контроллеры и прошивки','Оборудование PCI','Свойства устройств, доступные версии прошивок и сравнение профилей.'],web:['globe','Проверка браузеров','Посещения и загрузки','История браузеров','Поиск совпадений по доменам в локальных профилях Chromium и Firefox.']};
-const names={home:['scan','Проверка'],history:['time','История'],rules:['db','База обнаружения']};
-let data,page='home',mode='game',days=7,variant=0,report,busy=false,polling=false,timer,saved=false;
-const fmt=t=>new Date(t).toLocaleString('ru-RU');
-const button=(act,txt,cls='secondary',ic='')=>`<button data-a="${act}" class="${cls}">${ic?icon(ic):''}${txt}</button>`;
-function toast(msg){$('#toast').textContent=msg;$('#toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('#toast').hidden=true,5500)}
-async function api(action='state',body='',key=''){
- const r=await fetch('/'+action,{method:'POST',headers:{'X-Nova':secret||'','X-Key':key},body});
- if(r.status===403)throw Error('Сеанс недоступен. Запустите Nova RP заново.');
- const j=await r.json();if(!r.ok)throw Error(j.error);return j
+ home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ find:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 6 6',
+ time:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+ apps:'M3 4h18v13H3zM8 21h8m-4-4v4M3 9h18',
+ trash:'M3 6h18M9 6V3h6v3m-10 0 2 15h10l2-15M10 10v7m4-7v7',
+ chip:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+ shield:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6',
+ list:'M9 5h12M9 12h12M9 19h12M3 5h1m-1 7h1m-1 7h1',
+ settings:'M3 6h3m4 0h11M3 18h11m4 0h3M3 12h8m4 0h6M10 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0m5 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0m3 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ arrow:'M4 12h16m-7-7 7 7-7 7',save:'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6',
+ folder:'M2 6h8l2 3h10v11H2z',x:'M5 5l14 14M19 5 5 19',yes:'M4 12l5 5L20 6',
+ warn:'M12 2 1 21h22zM12 9v5m0 3v.2',wait:'M22 12a10 10 0 1 1-10-10',dot:'M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0',
+ copy:'M8 8h13v13H8zM4 16H3V3h13v1',history:'M2 4v6h6M2 10a10 10 0 1 1 2 9M12 6v6l3 2'}
+const ic=(k,n=18)=>k?`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`:''
+const btn=(a,t,c='',k='')=>`<button data-a="${a}" class="${c}">${ic(k)}${t}</button>`
+const tag=(t,c='')=>`<span class="tag ${c}">${esc(t)}</span>`
+let focus=null,scope='all',loading=false
+let st,admin=false,r,screen,mode,timer,toastTimer,files=[],idx=0,page='home',term='',kind='all',sel=0,tab=0,run='',limit=80,utc=false
+const clockFormat=['local','UTC'].map(zone=>new Intl.DateTimeFormat('ru-RU',{...(zone==='UTC'?{timeZone:zone}:{}),dateStyle:'short',timeStyle:'medium'}))
+const time=s=>s&&!isNaN(Date.parse(s))?clockFormat[Number(utc)].format(new Date(s)):'Время не установлено'
+const duration=x=>{let s=Math.max(0,Math.floor(((Date.parse(x.End)||Date.now())-Date.parse(x.Start))/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+const warn=m=>{if(dlg.open){$('#err').textContent=m;return}$('#toast').textContent=m;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,5000)}
+async function api(path,body=null,headers={}){
+ const x=await fetch('/'+path,{method:'POST',headers:{'X-Nova':token,...headers},body})
+ if(x.status===403)throw Error('Сеанс недоступен. Запустите приложение заново.')
+ const d=await x.json();if(!x.ok)throw Error(d.error||'Ошибка чтения');return d
 }
-function orbital(){
- const lines=Array.from({length:34},(_,i)=>`<ellipse cx="100" cy="100" rx="${55+Math.sin(i*.22)*9}" ry="${26+i*.88}" transform="rotate(${i*5.29} 100 100)" opacity="${.35+.55*i/34}"/>`).join('');
- return `<svg aria-hidden="true" class="orb" viewBox="0 0 200 200" fill="none">
- <defs><linearGradient id="glass"><stop stop-color="#9886ff"/><stop offset=".48" stop-color="#ecdeff"/><stop offset=".81" stop-color="#9173ff"/><stop offset="1" stop-color="#77cdfb"/></linearGradient></defs>
- <circle cx="100" cy="100" r="89" stroke="#ada4ff" stroke-opacity=".4" stroke-dasharray="1 5"/>
- <circle cx="100" cy="100" r="77" stroke="#a498f3" stroke-opacity=".3"/>
- <circle cx="100" cy="23" r="2" fill="#ece7ff"/>
- <g stroke="url(#glass)" stroke-width=".92">${lines}</g>
- </svg>`
+function pop(title,html){dlg.innerHTML=`<div class="row"><h2>${title}</h2>${btn('close','Закрыть','flat','x')}</div>${html}<p id="err" class="orange" role="alert"></p>`;if(!dlg.open)dlg.showModal()}
+const brand=()=>`<div class="brand"><img src="/nova.svg" alt="">Nova Sentinel${admin?'<span>Admin</span>':''}</div>`
+function frame(content,note='Локальный сеанс'){
+ main.innerHTML=`<header>${brand()}<div class="push">${btn('settings','Параметры','flat','settings')}</div></header>${content}<footer><span><i class="dot green"></i>  ${note}</span><span>Данные обрабатываются на этом компьютере</span>v${esc(st.Build)}</footer>`
 }
-const option=(id,t,h)=>`<label class="opt"><input type="checkbox" id="${id}"><span><strong>${t}</strong><small>${h}</small></span></label>`;
-function options(){
-return `<div class="opts">
-${option("deep","История и процессы","Реестр, драйверы, исключения Defender, запуски на всём ПК и загрузки")}
-${option("cross","Источники загрузок","Хеши Chromium и метки Windows по доменам базы")}
-${option("analyze","Признаки автоматизации","Образы программ и скрипты в загрузках. Только чтение")}
-${option("archives","Архивы в загрузках","ZIP, RAR и 7Z без извлечения на диск")}
-</div>`
-}
-function filesBox(){
-return `<div class="extras">
-${option("journal","Переименования NTFS","Журнал системного диска для найденных файлов")}
-<details><summary>Скрипты, макросы и SRUM</summary>
-<p>До 12 файлов, суммарно до 4 МиБ. Содержимое обрабатывается локально. Для CSV нужны Application и Timestamp.</p><input id="inputs" type="file" multiple accept=".py,.pyw,.lua,.ahk,.au3,.json,.xml,.amc,.macro,.csv"></details>
-</div>`
-}
-async function extras(){
- const inputs=Array.from($('#inputs')?.files||[]);
- if(inputs.length>12||inputs.reduce((a,f)=>a+f.size,0)>4194304)throw Error('Выберите до 12 файлов общим размером до 4 МиБ.');
- const Inputs=[];
- for(const f of inputs){
- let raw='',b=new Uint8Array(await f.arrayBuffer());
- for(let i=0;i<b.length;i+=16384)raw+=String.fromCharCode(...b.subarray(i,i+16384));
- Inputs.push({Name:f.name,Data:btoa(raw)})
- }
- let Baseline='';
- const base=$('#prior')?.files?.[0];
- if(base){
- if(base.size>8388608)throw Error('Отчёт больше 8 МиБ.');
- const x=JSON.parse(await base.text());
- if(x.Mode!=='dma'||!Array.isArray(x.Devices))throw Error('Выберите JSON предыдущей проверки DMA.');
- Baseline=JSON.stringify({Mode:x.Mode,Board:x.Board,Devices:x.Devices.map(({Location,Profile})=>({Location,Profile}))})
- }
- return {Inputs,Baseline,Journal:!!$('#journal')?.checked,Analyze:!!$('#analyze')?.checked,Archives:!!$('#archives')?.checked}
-}
-const title=(t,p,btn='')=>`<div class="top"><div><h1>${t}</h1><p>${p}</p></div>${btn}</div>`;
-const hero=(tag,t,p)=>`<div class="hero"><div><div class="sub">${esc(tag)}</div><h2>${esc(t)}</h2><p>${esc(p)}</p></div>${orbital()}</div>`;
+const hex=`<svg class="hex" viewBox="-320 -320 640 640" fill="none" stroke="currentColor">${[1,.80,.6].map(k=>`<path transform="scale(${k})" d="M0 -310 269 -155V155L0 310 -269 155V-155Z"/>`).join('')}</svg>`
 function home(){
- let m=modes[mode],scope=mode==='game'?(variant===2?'Журналы Windows, имена связанных программ и модулей, реестр PCA и сохранённые снимки.':'Память, модули и подписи игры, журналы Windows, имена связанных процессов и реестр PCA.')+(!data.Files?' Нет эталонов читов. Доступен анализ признаков.':''):
- mode==='dma'?'Модель платы и версия BIOS, профили и история PCI, ACPI, драйверы и их хеши при наличии правил, названия программ из реестра и доступные версии прошивок. Содержимое FPGA не считывается. '+(!data.Devices?'Нет эталонов устройств.':''):
- 'Слова из базы в именах программ и архивов из загрузок Chromium. Разрешённые домены и поддомены · '+data.Domains.join(', ')+'. Если история занята, откройте Nova RP в другом браузере и закройте проверяемый.';
- return title('Проверка игрока','Выберите режим и источники данных для разовой проверки.')+
- `<div class="grid"><div><div class="modes">${Object.entries(modes).map(([k,v])=>`<button data-a="mode-${k}" class="mode ${k===mode?'chosen':''}" aria-pressed="${mode===k}"><span class="ico">${icon(v[0],24)}</span><span>${v[1]}<small>${v[2]}</small></span>${icon('right')}</button>`).join('')}</div>
- <div class="note">${icon('lock')}<span>Обработка на этом ПК. Отчёт остаётся у вас.</span></div>${mode==='game'?filesBox():''}</div>
- <section class="panel fade">${hero('Nova RP  /  '+m[2],m[3],variant===2&&mode==='game'?'Сохранившиеся события Windows после завершения игры. Без снимка памяти.':m[4])}
- <div class="body">${mode==='game'?`<div class="field"><div class="seg">${['Снимок игры','Наблюдение','После игры'].map((t,i)=>button('v-'+i,t,i===variant?'active':'')).join('')}</div>${variant===1?'<p>Снимки каждые 10 с до выхода из игры, завершения вручную или 2 часов. Оставьте окно открытым.</p>':''}</div>`:''}
- ${mode!=='dma'?`<div class="row field"><span>Период истории</span><div class="seg short">${[1,7,30].map(i=>button('day-'+i,i===1?'Сутки':i+' дней',days===i?'active':'')).join('')}</div></div>`:''}
- <p style="overflow-wrap:anywhere">${esc(scope)}</p>
- ${mode==='web'?'<label><input id="mailok" type="checkbox">Добровольно указываю свои адреса для отчёта</label><input id="mail" type="email" multiple placeholder="До пяти адресов через запятую" hidden>':''}
- ${mode==='game'?options():''}
- ${mode==='dma'?'<details><summary>Сверить файл прошивки</summary><p>До 64 МиБ. Выбранный образ не запускается. В отчёт попадёт только его SHA-256. Эталонов в базе · '+data.Firmware+'</p><input id="firmware" type="file"></details><details><summary>Сравнить с прошлым отчётом DMA</summary><p>Выберите JSON Nova RP с этого компьютера. Сравнение не влияет на вердикт.</p><input id="prior" type="file" accept=".json"></details>':''}
- <div class="checks"><label><input type="checkbox" id="save" ${saved?'checked':''}>Сохранить отчёт на этом ПК</label>
- <label><input type="checkbox" id="consent">Согласен на проверку указанных данных</label></div>
- <button class="primary wide" id="start" data-a="start" disabled>Начать проверку ${icon('start',20)}</button>
- </div></section></div>`
+ screen='home'
+ const tile=(a,k,title,sub,c)=>btn(a,`${ic(k,25)}<span>${title}<small>${sub}</small></span>${ic('arrow')}`,c)
+ frame(`<section class="stage light">${hex}<div class="hero"><img src="/nova.svg" alt=""><h1>Nova Sentinel${admin?' Admin':''}</h1><p>${admin?'Локальный разбор отчётов Nova RP':'Проверка игровой среды Nova RP'}</p><div class="launch">${admin?tile('open','folder','Открыть отчёт','Выберите или перетащите JSON','primary')+tile('history','history','История','В этом окне · '+files.length,''):tile('game','shield','Начать проверку','Игра и история Windows','primary')+tile('dma','chip','Проверка DMA','Оборудование и драйверы','')}</div>${!admin&&st.Result?'<br>'+btn('last','Последний результат','flat','history'):''}</div></section>`)
 }
-const color=r=>!r.Status?'muted':r.Status.startsWith('Подтверждено')?'bad':r.Status.startsWith('Признаки')?'good':'warn';
+function consent(m){
+ mode=m
+ pop(m==='game'?'Проверка игры':'Проверка DMA',`<p>${m==='game'?'История запусков, реестр, события Windows, Prefetch, NTFS, метаданные сбоев и Корзины, программы и скрипты из загрузок. Профили браузеров и переписка исключены.':'Свойства PCI, защита платформы, драйверы, следы установки и программ диагностики. Эта проверка не устанавливает использование DMA.'}</p><label>Период<select id="days"><option value="1">Сутки</option><option value="7" selected>7 дней</option><option value="30">30 дней</option></select></label>${m==='game'?'<label><input id="memory" type="checkbox"> Разрешаю чтение памяти и модулей запущенной игры</label><label><input id="disks" type="checkbox"> Расширить на локальные диски и архивы (дольше)</label>':''}<p>Правила v${st.Version} · эталонов игры ${st.Games} · файлов ${st.Files}</p><p>Без установки драйверов и отправки данных. В отчёт могут попасть имена программ, время, хеши и характеристики ПК. Экспорт вручную.</p><label><input type="checkbox" id="agree"> Даю согласие на эту проверку</label><div class="actions">${btn('start','Начать','primary','arrow')}${btn('close','Отмена','flat')}</div>`)
+}
+let began
+async function start(){
+ if(!$('#agree').checked)return warn('Для запуска необходимо согласие игрока.')
+ const disks=!!$('#disks')?.checked,g=mode==='game'
+ const q={Mode:mode,Days:+$('#days').value,Memory:!!$('#memory')?.checked,Drives:disks,Archives:disks,Analyze:g,Journal:g,Deep:g,Save:true,Consent:true}
+ st=await api('start',JSON.stringify(q));dlg.close();began=Date.now();scan()
+}
+function scan(){
+ screen='scan';began=began||Date.now()
+ frame(`<section class="stage light"><div class="scan"><div class="center"><div class="ring"><svg viewBox="0 0 240 240" fill="none"><circle cx="120" cy="120" r="115" stroke="#484638" stroke-width="5" stroke-dasharray="1 6.225"/><circle cx="120" cy="120" r="104" stroke="#29292b" stroke-width="9"/><circle id="arc" cx="120" cy="120" r="104" pathLength="100" stroke="#ffd51c" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" stroke-width="9"/></svg><div id="pct">0%</div></div><b id="message"></b><p id="elapsed"></p></div><div><h2>${st.Mode==='dma'?'Проверка DMA':'Проверка игры'}</h2><br><div id="steps"></div><br><div class="actions">${btn('logs','Подробнее')}${btn('stop','Остановить','flat')}</div></div></div></section>`,'Можно свернуть окно')
+ update()
+}
+function update(){
+ if(!st.Running){if(dlg.open)dlg.close();began=null;return result(st.Result)}
+ if(dlg.open&&$('#liveLog'))$('#liveLog').innerHTML=liveLog()
+ const p=st.Progress,d=st.Mode==='dma',stage=(d?[14,77,98]:[16,35,56,85,98]).filter(v=>v<=p).length
+ $('#arc').style.strokeDashoffset=100-p;$('#pct').textContent=p+'%';$('#message').textContent=st.Message;$('#elapsed').textContent=duration({Start:new Date(began).toISOString()})
+ if($('#steps').dataset.step!==String(stage)){
+ $('#steps').dataset.step=stage
+ $('#steps').innerHTML=(d?['Платформа','Контроллеры PCI','Драйверы и установка','Сопоставление']:['Подготовка','История активности','Игровые компоненты и NTFS','Журналы Windows','Проверка связей','Формирование отчёта']).map((v,i)=>`<div class="step ${i<stage?'done':i===stage?'on':''}">${ic(i<stage?'yes':i===stage?'wait':'dot')}${v}</div>`).join('')
+ }
+ clearTimeout(timer);timer=setTimeout(async()=>{try{st=await api('state');update()}catch(e){warn(e.message);timer=setTimeout(update,2500)}},650)
+}
+const ev=()=>r.Evidence||[],issues=()=>r.Constraints||[],reviews=()=>ev().filter(e=>e.Kind==='review'),cov=()=>r.Coverage||{}
+const ratio=()=>{const c=cov(),a=(c.Checked||0)+(c.Empty||0);return a+'/'+(a+(c.Partial||0)+(c.Unavailable||0))}
+function verdict(){return r.Cancelled?'Проверка остановлена':reviews().length?'Требуется ручной разбор':r.Limited||issues().length?'Проверка ограничена':'В доступных данных признаков не найдено'}
+const metric=(a,n,t,c='')=>btn(a,`<span><b class="number ${c}">${n}</b><small>${t}</small></span>`,'metric')
+function result(x){
+ if(!x)return home()
+ screen='result';r=x
+ frame(`<section class="stage"><div class="summary stack"><div class="row"><h1 class="${reviews().length||r.Limited?'orange':'green'}">${verdict()}</h1>${tag(r.Mode==='game'?'Игра':'DMA')}</div><p>${esc(r.GameState||r.Scope)} · ${reviews().length?'Нарушение не установлено.':esc(r.Outcome)}</p><div class="metrics">${metric('openFindings',reviews().length,'Для разбора','orange')+metric('sources',ratio(),'Источники')+metric('logs',duration(r),'Время проверки')}</div><div class="panel"><h3>Ограничения · ${issues().length}</h3>${issues().slice(0,2).map(c=>`<p>${esc(c.Name)} · ${esc(c.Reason)}</p>`).join('')}${issues().length>2?btn('sources','Все ограничения →','flat'):''}</div><div class="panel"><h3>Что войдёт в отчёт</h3><p>События, программы, хеши, сведения об источниках и оборудовании. Можно просмотреть все поля до сохранения.</p></div><div class="actions">${btn('save','Сохранить отчёт','primary','save')+btn('details','Посмотреть данные')+btn('home','На главную','flat')}</div></div></section>`,'Локальный отчёт')
+}
+async function load(file){
+ if(!file||loading)return
+ if(file.size>12582912)throw Error('Максимальный размер — 12 МиБ.')
+ loading=true
+ try{
+ const data=await api('inspect',file);if(dlg.open)dlg.close()
+ const previous=files.findIndex(v=>v.data.ID===data.ID)
+ if(previous>=0){
+ if(JSON.stringify(files[previous].data)!==JSON.stringify(data))throw Error('Этот номер уже открыт с другими данными. Проверьте происхождение файла.')
+ return show(previous)
+ }
+ if(files.length===6){if(files[5].notes.size||files[5].marks.size)throw Error('В памяти шесть отчётов. Закройте один в разделе «История», чтобы сохранить остальные заметки.');files.pop()}
+ files.unshift({data,notes:new Map(),marks:new Set()});show(0)
+ }finally{loading=false}
+}
+function show(i){idx=i;r=files[i].data;desk('home')}
+async function save(data,name,reduced=false){
+ const response=await fetch('/export',{method:'POST',headers:{'X-Nova':token,'X-Report':data.ID,'X-Compact':reduced?'1':'0'}})
+ if(response.status===422&&!reduced)return pop('Полный отчёт не прошёл проверку импорта','<p>Можно исключить карточки программ, дополнительные строки хронологии и журнал проверки. Находки, факты, модули, запуски и покрытие сохранятся. Полный результат останется в окне.</p><div class="actions">'+btn('compact','Сохранить сокращённый','primary')+btn('close','Отмена')+'</div>')
+ if(!response.ok){if(response.status===403)throw Error('Локальный сеанс недоступен.');throw Error((await response.json()).error)}
+ const b=await response.blob()
+ if(reduced){dlg.close();name+='-compact'}
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Nova-'+name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)
+}
+const nav=[['home','Обзор'],['find','Находки'],['time','Хронология'],['apps','Программы'],['trash','Очистка'],['shield','Игра'],['chip','DMA'],['list','Покрытие'],['history','История']]
+function desk(p){
+ screen='desk';main.innerHTML=`<header>${brand()}${tag('№ '+r.ID.slice(0,8))}<input class="push" id="search" type="search" placeholder="Поиск по отчёту     Ctrl K" aria-label="Поиск по отчёту">${btn(admin?'open':'back',admin?'Открыть':'Результат','','folder')}${btn('settings','Настройки','flat','settings')}</header><div class="shell"><nav>${nav.filter(([k])=>admin||k!=='history').map(([k,t],i)=>(i===3||i===7?'<div class="sep"></div>':'')+`<button data-a="page:${k}" title="${t}">${ic(k)}<span>${t}</span></button>`).join('')}<small>${admin?'Данные игрока<br>Подлинность не проверена':'Просмотр отчёта'}<br>${esc(r.Build)}</small></nav><section id="desk"></section></div>`
+ go(p)
+}
+function go(p){scope='all';focus=null;term='';$('#search').value='';kind='all';run='';page=p;tab=0;sel=0;limit=80;paint();$('#desk').classList.remove('arrive');requestAnimationFrame(()=>{if($('#desk'))$('#desk').classList.add('arrive')});window.scrollTo(0,0)}
+const blank=(t='Нет записей по выбранным условиям')=>`<div class="empty">${esc(t)}</div>`
+function entry(e,i){return btn('item:'+i,`<i class="dot ${e.Kind==='review'?'orange':'muted'}"></i><span>${esc(e.Title)}${term?"<p>"+esc(e.Fact)+"</p>":""}<small>${esc(e.Source)} · ${e.TimeInferred?'при сборе ':''}${time(e.Time)}${e.Run?' · №'+e.Run:''}${admin&&files[idx].marks.has(i)?' · просмотрено':''}</small></span>`,'item'+(page==='find'&&i===sel?' on':''))}
+const order=()=>ev().map((e,i)=>i).sort((a,b)=>Number(ev()[b].Kind==='review')-Number(ev()[a].Kind==='review'))
+const timeline=()=>{
+ let a=ev().map((e,i)=>[e.Time,(e.TimeInferred?'При сборе · ':'')+e.Title,e.Source,i,e.Run])
+ for(const v of r.Runs||[]){a.push([v.Start,'Запуск · '+v.Game,v.Source,null,v.Record]);if(v.End)a.push([v.End,'Выход · '+v.Game,v.Source,null,v.Record])}
+ for(const v of r.Chain||[])a.push([v.At,v.Action+' · '+v.Object,[v.Origin,v.Actor,v.Hash].filter(Boolean).join(' · '),null,v.Run])
+ for(const v of [...(r.Session?.Before||[]),...(r.Session?.Activity||[])])a.push([v.Time,v.Name,v.Source+' · '+v.Detail])
+ return a.sort((a,b)=>Date.parse(a[0])-Date.parse(b[0]))
+}
+function overview(){
+ const n=reviews().length,lim=issues().length
+ return `<div class="banner ${!n&&!lim?'quiet':''}"><span class="${n||lim?'orange':'green'}">${ic(n||lim?'warn':'shield',33)}</span><div><h2>${verdict()}</h2><p>${admin?'Импорт игрока · подлинность не проверена. ':''}${r.Limited?'Охват ограничен. ':''}Автоматических санкций нет.</p></div>${btn(n?'review':lim?'page:list':'page:find',n?'Начать разбор':lim?'К ограничениям':'К находкам','primary push','arrow')}</div>
+ <div class="row"><small>${time(r.Start)} · ${duration(r)} · ${esc(r.Scope)} · правила v${r.Version}</small>${btn('copy','Скопировать сводку','flat','copy')}</div>
+ <div class="metrics">${metric('review',n,'Требуют разбора','orange')+metric('info',ev().length-n,'Для сведения')+metric('page:list',lim,'Ограничения','yellow')+metric('page:list',ratio(),'Проверено источников')}</div>
+ <div class="columns"><div class="panel"><div class="row"><h3>Приоритетные находки</h3>${btn('page:find','Все →','flat')}</div>${order().slice(0,4).map(i=>entry(ev()[i],i)).join('')||blank('Находок в отчёте нет')}</div>
+ <div class="panel"><div class="row"><h3>Ограничения</h3>${btn('page:list','Все →','flat')}</div>${issues().slice(0,3).map(v=>`<div class="line"><b>${esc(v.Name)}</b><small>${esc(v.Reason)}</small></div>`).join('')||blank('Ограничений не отмечено')}</div></div>
+ <div class="panel"><div class="row"><h3>Хронология · ${utc?'UTC':'местное время'}</h3>${btn('page:time','Все события →','flat')}</div><div class="axis">${timeline().slice(0,7).map(([at,t,d,i])=>btn(i==null?'page:time':'item:'+i,`<b>${time(at)}</b>${esc(t)}`)).join('')||blank('Время событий не установлено')}</div></div>`
+}
+
+const match=v=>!term||JSON.stringify(v).toLowerCase().includes(term)
+function section(t,content){return `<div class="panel"><h3>${esc(t)}</h3>${content||blank()}</div>`}
+function rows(a,render){let v=a.filter(match);return v.slice(0,limit).map(render).join('')+(v.length>limit?btn('more','Показать ещё · '+(v.length-limit),'flat'):'')}
+function recordLine(x,y,z=''){return `<div class="line"><div><b>${esc(x)}</b><p>${esc(y)}</p>${z?'<small>'+esc(z)+'</small>':''}</div></div>`}
 function historyView(){
- return title('История проверок','До 15 последних сохранённых отчётов на этом компьютере.',data.History?.length?button('clear','Очистить историю'):'')+
- (data.History?.length?`<div class="panel">${data.History.map((r,i)=>`<button class="past" data-a="past-${i}">${icon(modes[r.Mode][0])}<span>${modes[r.Mode][1]}<small>${fmt(r.Start)} · ${r.Complete?'Основные источники проверены':'Неполная проверка'}</small></span><span class="right ${color(r)}">${esc(r.Status||'Вердикт не вынесен')}</span>${icon('right')}</button>`).join('')}</div>`:
- '<div class="panel block"><h3>Сохранённых отчётов пока нет</h3><p>Перед запуском включите сохранение в локальной истории.</p></div>')+(data.Result?button('last','Открыть последний результат','secondary wide','time'):'')
+ return section('Открытые отчёты · до 6 в памяти',files.map(({data:v},i)=>btn('show:'+i,esc(v.ID)+' · '+time(v.Start)+' · '+(v.Mode==='dma'?'DMA':'Игра'),'item'+(idx===i?' on':''))+btn('forget:'+i,'Закрыть отчёт','flat')).join(''))+(files.length>1?section('Сравнить с текущим отчётом',files.map(({data:v},i)=>idx!==i&&v.Mode===r.Mode?btn('diff:'+i,esc(v.ID)+' · '+time(v.Start),'item'): '').join('')):'')
 }
-function rules(){
- return title('База обнаружения','Локальный каталог и проверка подлинности обновлений.')+
- `<div class="cardgrid"><section class="panel block"><div class="sub">Версия ${data.Version}</div><h2>Состав каталога</h2>
- ${[['Домены',data.Domains.length],['Слова для проверки',data.Keywords],['Имена драйверов',data.Drivers],['Инструменты по SHA-256',data.Tools],['Хеши файлов',data.Files],['Сборки игры',data.Games],['Манифесты DLL',data.Manifests],['Профили PCI',data.Devices],['Образы прошивок',data.Firmware],['Исполняемые секции',data.Code],['Доверенные файлы',data.Trusted]].map(([k,n])=>`<div class="row"><span>${k}</span><b>${n}</b></div>`).join('')}
- <p class="mono">${esc(data.Domains.join(' · '))}</p><div class="line"><small>${data.Expiry?'До '+fmt(data.Expiry):'Встроенный каталог'} · ${data.Key?'Ключ закреплён':'Нет закреплённого ключа'}</small><p class="mono">${esc(data.Key)}</p></div></section>
- <section class="panel block stack"><h2>Обновить из файла</h2><p>Используйте пакет .nova от администрации. При первой установке получите отпечаток ключа по независимому доверенному каналу.</p>
- <input type="file" id="pack" accept=".nova"><input aria-label="Отпечаток ключа" id="key" maxlength="64" placeholder="SHA-256 ключа издателя" value="${esc(data.Key)}" ${data.Key?'readonly':''}>
- ${button('update','Проверить и установить','primary','shield')}</section></div>`
+const labels={evtx:'Журнал Windows',memory:'Снимок памяти',archive:'Архив',ntfs:'Файловая система',wer:'Сбой игры',registry:'Реестр',hardware:'Устройство',setup:'Установка',execution_cache:'Кеш запусков',defender:'Антивирус',security:'Аудит Windows',recycle:'Корзина',fs_content:'Файл на диске'}
+const filterIDs=()=>order().filter(i=>{let e=ev()[i];return (!run||String(e.Run||0)===run)&&(kind==='all'||kind===e.Kind||kind===e.Tag||kind==='new'&&!files[idx].marks.has(i))})
+function runSelect(){return `<select id="run" aria-label="Игровой сеанс"><option value="">Все сеансы</option><option value="0" ${run==='0'?'selected':''}>Без привязки</option>${(r.Runs||[]).filter(v=>v.Record).map(v=>`<option value="${v.Record}" ${String(v.Record)===run?'selected':''}>№${v.Record} · ${time(v.Start)}</option>`).join('')}</select>`}
+function findings(){
+ let a=filterIDs()
+ if(!a.includes(sel))sel=a[0]
+ const e=ev()[sel],f=e?.Facts||[],notes=admin?files[idx].notes:null
+ const filters=[['all','Все'],['review','Для разбора'],['info','Сведения'],['cleanup','Очистка'],['hw','DMA']]
+ if(admin)filters.push(['new','Не просмотрены'])
+ let html=`<div class="filters">${filters.map(([k,t])=>btn('filter:'+k,t,kind===k?'on':'')).join('')}${runSelect()}</div>`
+ if(!e)return html+blank()
+ const hash=e.Fact.match(/\b[a-fA-F0-9]{64}\b/)?.[0]
+ const sorted=f.slice().sort((x,y)=>Date.parse(x.Start)-Date.parse(y.Start))
+ const facts=sorted.map(x=>`<div class="log"><b>${esc(x.Source)}</b> · ${esc(labels[x.Class]||x.Class)}<p>${esc(x.Object)}</p>${x.SHA256?`<small class="mono">${esc(x.SHA256)}</small><br>`:''}<small>${time(x.Start)}${x.End&&x.Start!==x.End?' – '+time(x.End):''} · ${x.Attribution==='account'?'Текущая учётная запись':x.Attribution==='computer'?'Уровень ПК':'Не установлено'}</small></div>`).join('')
+ const required=(e.Critical||[]).map(c=>labels[c]||c)
+ const strip=sorted.length?`<div class="proofline">${sorted.map(x=>`<div><small>${esc(labels[x.Class]||x.Class)}</small><b>${esc(axes[x.Axis]||'Наблюдение')}</b><small>${time(x.Start)}</small></div>`).join('')}</div>`:''
+ const q=admin?queue(a):''
+ let content=[
+ `${strip}<div class="box">${esc(e.Fact)}</div><h3>Что ещё это может означать</h3><p>${esc(e.Alternative)}</p><h3>Что проверить</h3><p>${e.Tag==='hw'?'Сверьте модель, слот и историю установки. Исключите диагностику и обновления драйверов.':e.Tag==='cleanup'?'Сверьте время выхода, карантин и обновления. Совпадение имени не устанавливает идентичность файла.':'Сопоставьте время с нужным сеансом, проверьте версию файла и разрешённые оверлеи.'}</p>`,
+ `<p>${esc(e.Source)}</p>${facts||blank('Нет раздельных подтверждений')}<p>${required.length?'При исключении любого из следующих источников правило перестаёт выполняться. '+esc(required.join(' · ')):e.Kind==='review'?'Связь требует проверки администратором.':'Этих данных недостаточно для вывода о нарушении.'}</p>`,
+ [...(f.map(x=>[x.Start,x.Source,x.Object])),...((r.Chain||[]).filter(v=>v.Run===e.Run&&v.Hash===hash).map(v=>[v.At,v.Action,v.Object]))].sort((a,b)=>Date.parse(a[0])-Date.parse(b[0])).map(([t,name,obj])=>recordLine(time(t),name,obj)).join('')||recordLine(time(e.Time),e.Title,e.Source),
+ `<div class="box mono">${esc(e.Rule)} · ${esc(r.Engine)}<p>${esc(e.Fact)}</p><p>${esc(e.Source)}</p></div>${hash?btn('hash','Скопировать SHA-256','','copy'):''}`
+ ][tab]
+ return html+q+`<div class="split"><div>${a.map(i=>entry(ev()[i],i)).join('')}</div><div class="panel stack"><div class="row">${tag(e.Kind==='review'?'Ручной разбор':'Сведения',e.Kind==='review'?'orange':'muted')}<small>${time(e.Time)} · ${e.Run?'Сеанс №'+e.Run:'Без номера сеанса'}</small></div><h2>${esc(e.Title)}</h2><div class="tabs">${['Обзор','Доказательства','События','Детали'].map((t,i)=>btn('tab:'+i,t,i===tab?'on':'')).join('')}</div>${content}${notes?.has(sel)?'<div class="note"><small>Моя заметка</small><p>'+esc(notes.get(sel))+'</p></div>':''}<div class="actions">${btn('related','На хронологию','primary','time')}${admin?btn('mark',files[idx].marks.has(sel)?'Просмотрено':'Отметить просмотренным')+btn('note',notes.has(sel)?'Заметка •':'Заметка'):''}</div></div></div>`
 }
-function running(){
- return `<div class="slim">${title('Идёт проверка',modes[mode][1])}<section class="panel">${hero('Ход проверки',data.Message,'Прогресс отражает этапы сбора данных.')}<div class="body"><div class="track"><i style="transform:scaleX(${data.Progress/100})"></i></div><div class="actions">${data.Watching?button('finish','Завершить наблюдение','primary'):''}${button('cancel','Отменить')}</div><div class="line mono">${esc((data.Log||[]).join('\n'))}</div></div></section></div>`
+const programs=()=>section('Связанные программы',rows(r.Cases||[],v=>`<details><summary>${esc(v.Name)} · ${v.Sessions} сеанс.</summary><p class="mono">${esc(v.Hash)}</p>${(v.Observations||[]).map(o=>recordLine(o.Source,o.Detail,time(o.Time))).join('')}</details>`))
+const modules=()=>section('Модули в снимках игры',rows(r.Modules||[],v=>recordLine(v.Name,`Снимков · ${v.Samples}   Статус подписи · ${v.Signature||'нет данных'}`,v.Hash)))
+const devices=()=>section(r.Board||'Устройства PCI',rows(r.Devices||[],v=>`<details><summary>${esc(v.Name||v.ID)} · ${esc(v.Group||v.Class)}</summary>${recordLine(v.ID,v.Location,v.Parent)+recordLine('Драйвер',v.Provider+' '+v.Driver,v.Signer)+recordLine('Состояние',v.Status+' · '+v.Problem,'DMA Remapping · '+(v.Remapping||'нет данных'))}</details>`))
+const sourceLabel={checked:'Проверено',empty:'Пусто',partial:'Частично',unavailable:'Недоступно',na:'Неприменимо'}
+function sources(){
+ const items=r.Sources||[],open=items.filter(v=>['partial','unavailable'].includes(v.State))
+ const nav=page==='list'&&!term?`<div class="filters">${btn('scope:all','Все · '+items.length,scope==='all'?'on':'')+btn('scope:miss','Пробелы · '+open.length,scope==='miss'?'on':'')+btn('scope:ok','Прочитано · '+items.filter(v=>v.OK).length,scope==='ok'?'on':'')}</div>`:''
+ const data=!nav||scope==='all'?items:scope==='miss'?open:items.filter(v=>v.OK)
+ return nav+(nav&&scope==='ok'?'':section('Ограничения',rows(issues(),v=>recordLine(v.Name,v.Reason,v.Action))))+section('Источники · '+ratio(),rows(data,v=>`<div class="sourceRow"><div><b>${esc(v.Name)}</b><p>${esc(v.Detail)}</p></div>${tag(sourceLabel[v.State],v.State==='na'?'muted':v.OK?'green':'orange')}</div>`))
 }
-function result(){
- const r=report,sources=r.Sources||[],ev=r.Evidence||[];
- return title('Результат проверки',modes[r.Mode][1]+' · '+fmt(r.Start),`<div class="actions">${button('home','Новая проверка','','back')}${button('export','Экспорт JSON','primary','download')}</div>`)+
- `<div class="panel block"><h2 class="${color(r)}">${esc(r.Status||'Вердикт не вынесен')}</h2><p>${r.Cancelled?'Проверка отменена. ':''}${r.Complete?'Основные источники проверены':'Проверка неполная'} · Доступно полностью ${sources.filter(v=>v.OK).length} из ${sources.length} · ${esc(r.Scope)} · База ${r.Version}</p>
- ${r.Email?`<p>Почта со слов пользователя · ${esc(r.Email)}</p>`:''}
- ${!r.Build?'<p>Архивная проверка версии 0.9.0. В этой версии отсутствие данных могло вызвать жёлтый статус.</p>':''}
- ${!r.Status?'<p>Проверка неполная. Причина указана в источниках. Это не признак нарушения.</p>':''}
- ${sources.some(x=>x.Optional&&!x.OK)?'<p>Есть ограничения дополнительных источников. Результат относится только к выполненным проверкам.</p>':''}
- ${r.Mode==='game'&&r.Stats&&!r.Stats.Headers&&!r.Scope.includes('после игры')?'<p>Сравнение заголовков образов не выполнено.</p>':''}
- ${r.Mode==='dma'?'<p>Сопоставлены доступные свойства Windows. Фактическое содержимое FPGA и активность DMA не установлены.</p>':''}
- ${sources.filter(x=>!x.OK&&(!x.Optional||x.Name.includes('талон')||x.Name.includes('Каталог'))).map(x=>`<p class="notice">${esc(x.Name)} · ${esc(x.Detail)}</p>`).join('')}</div>
- ${stats(r)}${investigationView(r)}${sessionView(r.Session)}
-  <div class="cardgrid"><div><section class="panel block"><h3>Наблюдения и доказательства · ${ev.length}</h3>
- ${ev.map(e=>`<details ${e.Kind!=="info"?"open":""}><summary><small>${e.Kind==="info"?"Контекст":e.Kind==="review"?"Разбор":"Подтверждение"} · </small>${esc(e.Title)}</summary><small>${esc(e.Source)} · ${fmt(e.Time)}</small><p>${esc(e.Fact)}</p><p>${esc(e.Alternative)}</p></details>`).join('')||'<p>Совпадений в доступных данных нет.</p>'}</section>
- ${r.Modules?.length?`<section class="panel block"><details><summary>Модули в снимках · ${r.Modules.length}</summary><input id="filter" type="search" placeholder="Поиск по названию или хешу"><div id="modules">${r.Modules.map(m=>`<details><summary>${esc(m.Name)}</summary><p>${esc(signature(m.Signature))} · ${esc(m.Signer)}</p><p>${fmt(m.First)} — ${fmt(m.Last)} · наблюдений ${m.Samples}</p><p class="mono">SHA-256 ${esc(m.Hash)}<br>Код ${esc(m.Code||'—')}</p></details>`).join('')}</div></details></section>`:''}
- ${r.Devices?.length?`<div class="panel block"><h3>Контроллеры PCI</h3>${r.Devices.map(d=>`<details><summary>${esc(d.Name||d.ID)}</summary><p>${esc([d.Class,d.Service,d.Status].join(' · '))}</p><p>Драйвер ${esc(d.Driver||'—')} · Прошивка ${esc(d.Firmware||'—')} · ${esc(d.FirmwareDate||'')}</p><p>Поставщик · ${esc(d.Provider||'нет данных')}<br>Подпись · ${esc(d.Signer||(d.Signed==='False'?'не подтверждена':'нет данных'))}<br>Переназначение DMA · ${esc(({'2':'поддерживается драйверами','1':'есть отказ драйвера','0':'нет директивы'})[d.Remapping]||'нет данных')}</p><p class="mono">${esc(d.Profile)}</p><p class="mono">${esc([d.ID,d.Compatible,d.Location,d.Fingerprint].join('\n'))}</p></details>`).join('')}</div>`:''}</div>
- <div><section class="panel block"><h3>Полнота проверки</h3>${sources.map(v=>`<div class="line"><small class="${v.OK?'good':v.Optional?'muted':'warn'}">${v.Optional?'Дополнительно':'Основной источник'} · ${v.OK?'Проверено':'Есть ограничения'}</small><div>${esc(v.Name)}</div><p>${esc(v.Detail)}</p></div>`).join('')}</section>
- <div class="panel block"><h3>Журнал · UTC</h3><div class="mono">${esc((r.Log||[]).join('\n'))}</div><p>Завершено · ${fmt(r.End)}</p><small>№ ${esc(r.ID)}</small></div></div></div>`
+const marks=(predicate)=>section('Находки',order().filter(i=>predicate(ev()[i])&&match(ev()[i])).map(i=>entry(ev()[i],i)).join(''))
+const runs=()=>section('Сеансы игры',rows(r.Runs||[],v=>btn('gameRun:'+(r.Runs||[]).indexOf(v),`<span>${esc(v.Game)} · ${time(v.Start)} <small>${esc(v.Source)} · ${v.Record?'загрузок '+v.Loads+' · ':''}${v.End?time(v.End):'выход не установлен'}</small></span>`,'item')))
+function queue(ids){
+ const marked=files[idx].marks,seen=ids.filter(i=>marked.has(i)).length
+ const left=ids.length-seen
+ return `<div class="queue"><span>Просмотрено <b>${seen} из ${ids.length}</b></span><progress value="${seen}" max="${ids.length}"></progress>${left>Number(!marked.has(sel))?btn('next','Следующая','flat','arrow'):left===0?tag('Готово','green'):''}</div>`
 }
-function render(){
- 
- $('nav').innerHTML=Object.entries(names).map(([k,v])=>button(k,v[1],page===k?'active':'',v[0])).join('');
- $('.local').innerHTML=icon('lock',15)+'Локальный сеанс';
- $('#meta').textContent='База v'+data.Version+'   ·   Домены '+data.Domains.length+'   ·   Файлы '+data.Files+'   ·   PCI '+data.Devices;
- $('#warning').innerHTML=data.Warning?`<div class="warning">${esc(data.Warning)}</div>`:'';
- article.innerHTML=({home,history:historyView,rules,running,result})[page]()
+const axes={hash:'Хеш модуля',game:'Сборка игры',module:'Модуль игры',delete:'Удаление',activity:'Активность',thread:'Создание потока',load:'Загрузка',alert:'Обнаружение',setup:'Установка',configuration:'Свойства PCI',content:'Содержимое',presence:'Присутствие','private-image':'Образ в памяти'}
+function focusView(){
+ const e=ev()[focus.index],v=r.Runs?.[focus.session]
+ const controls=`<div class="filters">${btn('unfocus',e?'К находке':'К сеансам')+btn('page:time','Вся хронология','flat')+btn('utc',utc?'UTC':'Местное время','flat')}</div>`
+ if(v)return controls+section(v.Game,recordLine('Запуск',time(v.Start),v.Source)+recordLine('Выход',time(v.End))+`<p>Известны только границы, указанные источником. Без идентификатора Sysmon события по времени к этому запуску не присоединяются.</p>`)
+ const events=(e.Facts||[]).slice().sort((x,y)=>Date.parse(x.Start)-Date.parse(y.Start))
+ return controls+section(e.Title,events.map(x=>recordLine(time(x.Start)+' · '+(axes[x.Axis]||'Наблюдение'),x.Object,x.Source)).join('')||recordLine(time(e.Time),e.Fact,e.Source))+(e.Run?btn('session:'+e.Run,'Сеанс №'+e.Run,'flat','time'):'')
 }
-async function refresh(){
- if(busy||polling)return;polling=true;
- try{
- const s=await api();
- if(busy)return;
- const changed=!data||data.Progress!==s.Progress||data.Message!==s.Message||s.Watching!==data.Watching;
- data=s;
- if(data.Running){mode=data.Mode||mode;if(data.Watching)variant=1;if(changed||page!=='running'){
- const track=$('.track i')
- if(page==='running'&&track&&!!$('[data-a=finish]')===!!s.Watching){
- track.style.transform='scaleX('+s.Progress/100+')';$('.hero h2').textContent=s.Message;$('.line.mono').textContent=(s.Log||[]).join('\n')
- }else{page='running';render()}}}
- else if(page==='running'||(!article.querySelector('*')&&s.Result)){report=s.Result;page=report?'result':'home';render();scrollTo(0,0)}
- else if(!article.querySelector("*"))render()
- }catch(e){if(!data)article.textContent='Не удалось подключиться к локальному процессу. Перезапустите Nova RP.';toast(e.message)}finally{polling=false}
+function dmaView(){
+ const ghosts=Object.entries(r.GhostPCI||{})
+ return section('Проверка оборудования','<p>Сверьте модель со слотом и назначением платы. Уточните обновления драйверов и использование диагностики. Наличие устройства не доказывает чтение памяти.</p>')+devices()+(ghosts.length?section('Записи PCI без текущего совпадения',rows(ghosts,([model,n])=>recordLine(model,'Записей в истории · '+n,'Возможны замена платы и переустановка.'))):'')+sources()
 }
+function liveLog(){
+ const lines=(screen==='result'?r.Log:st.Log)||[]
+ return lines.slice(-50).reverse().map(t=>'<p>'+esc(t)+'</p>').join('')||'<p>Ожидание первого этапа</p>'
+}
+function paint(){
+ if(screen!=='desk')return
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.a==='page:'+page&&!term))
+ let x=''
+ if(term)x=marks(()=>true)+programs()+modules()+devices()+runs()+sources()
+ else switch(page){
+ case 'home':x=overview();break
+ case 'find':x=findings();break
+ case 'time':x=focus?focusView():'<div class="filters">'+runSelect()+btn('utc',utc?'UTC':'Местное время')+'</div>'+section('События и наблюдения',rows(timeline().filter(v=>!run||String(v[4]||0)===run),([t,name,src,i])=>i!=null?entry(ev()[i],i):recordLine(time(t)+' · '+name,src)));break
+ case 'apps':x=programs()+section('Файлы и программы',marks(e=>!e.Tag&&!e.Run));break
+ case 'trash':{let z=r.Registry;x=marks(v=>v.Tag==='cleanup')+(z?section('Число записей реестра',Object.keys(z.Start?.Counts||{}).map(k=>recordLine(k,`До проверки · ${z.Start.Counts[k]}    После · ${z.End?.Counts?.[k]??'нет данных'}`)).join('')):'');break}
+ case 'shield':x=runs()+marks(v=>v.Run)+modules();break
+ case 'chip':x=marks(e=>e.Tag==='hw')+(r.Mode==='dma'?dmaView():blank('Для сведений об устройствах откройте отчёт DMA'));break
+ case 'list':x=sources();break
+ case 'history':x=historyView()
+ }
+ $('#desk').innerHTML=`<div class="stack"><div class="row"><h2>${term?'Результаты поиска':nav.find(v=>v[0]===page)[1]}</h2><small>${admin?'Данные игрока · без аттестации':'Текущий отчёт'} · ${utc?'UTC':'местное время'}</small></div>${x}</div>`
+}
+function settings(){
+ pop('Параметры',`<label><input id="motion" type="checkbox" ${document.body.classList.contains('reduce')?'checked':''}> Сократить анимации</label><label><input id="clock" type="checkbox" ${utc?'checked':''}> Время UTC</label><p>Nova Sentinel ${esc(st.Build)} · данные в памяти до закрытия сеанса.</p>${admin?'<p>Заметки видны только в этом окне.</p><div class="actions">'+btn('reset','Очистить историю')+'</div>':`<details><summary>Подписанный каталог · v${st.Version}</summary><p>Игра · ${st.Games}   Файлы · ${st.Files}</p><label><input type="file" id="packet"></label><input id="key" placeholder="SHA-256 ключа от администратора"><br><br>${btn('install','Проверить и применить')}</details>`}`)
+}
+async function clip(s){try{await navigator.clipboard.writeText(s);warn('Скопировано')}catch{pop('Скопируйте текст вручную','<textarea rows="7">'+esc(s)+'</textarea>');$('textarea').select()}}
+async function act(a){
+ const [k,v]=a.split(':'),i=+v
+ if(k==='close')return dlg.close()
+ if(k==='settings')return settings()
+ if(k==='open')return $('#open').click()
+ if(k==='game'||k==='dma')return consent(k)
+ if(k==='start')return start()
+ if(k==='home')return home()
+ if(k==='back'||k==='last')return result(st.Result)
+ if(k==='logs')return pop('Ход проверки','<div id="liveLog">'+liveLog()+'</div>')
+ if(k==='stop')return pop('Остановить сбор?','<p>Останутся только собранные данные.</p><div class="actions">'+btn('cancel','Остановить','primary')+btn('close','Продолжить')+'</div>')
+ if(k==='cancel'){dlg.close();await api('cancel');return}
+ if(k==='save'||k==='compact')return save(r,r.ID,k==='compact')
+ if(k==='sources')return desk('list')
+ if(k==='openFindings'){desk('find');kind=reviews().length?'review':'all';return paint()}
+ if(k==='details'){pop('Данные отчёта',`<p>Полный JSON перед сохранением</p><textarea readonly rows="12"></textarea><div class="actions">${btn('inspect','Открыть по разделам')}</div>`);$('textarea').value=JSON.stringify(r,null,2);return}
+ if(k==='inspect'){dlg.close();return desk('home')}
+ if(k==='history'){if(files.length)return show(0),go('history');return warn('Отчётов пока нет')}
+ if(k==='show')return show(i)
+ if(k==='forget')return pop('Закрыть отчёт?','<p>Будут удалены локальные отметки и заметки к этому отчёту.</p><div class="actions">'+btn('discard:'+i,'Закрыть отчёт','primary')+btn('close','Отмена')+'</div>')
+ if(k==='discard'){dlg.close();files.splice(i,1);if(!files.length){r=null;return home()}return show(i===idx?0:idx-(i<idx?1:0))}
+ if(k==='page')return go(v)
+ if(k==='install'){const f=$('#packet').files[0];if(!f||f.size>2097152)return warn('Выберите пакет до 2 МиБ');st=await api('update',f,{'X-Key':$('#key').value.trim()});dlg.close();return warn('Каталог проверен')}
+ if(k==='reset'){files=[];r=null;dlg.close();return home()}
+ if(k==='copy')return clip((admin?'Данные игрока без аттестации\n':'')+(r.Summary||[]).join('\n'))
+ if(k==='hash')return clip(ev()[sel].Fact.match(/\b[a-fA-F0-9]{64}\b/)[0])
+ if(k==='item'){if(page!=='find'||term)go('find');sel=i;tab=0}
+ if(k==='tab')tab=i
+ if(k==='filter'){kind=v;tab=0}
+ if(k==='scope')scope=v
+ if(k==='next'){
+ const ids=filterIDs(),n=ids.indexOf(sel)
+ const target=ids.slice(n+1).concat(ids.slice(0,n)).find(j=>!files[idx].marks.has(j))
+ if(target!=null){sel=target;tab=0;paint();$('.item.on')?.scrollIntoView({block:'nearest'});return}
+ }
+ if(k==='review'||k==='info'){go('find');kind=k}
+ if(k==='mark'){let m=files[idx].marks;m.has(sel)?m.delete(sel):m.add(sel)}
+ if(k==='note'){pop('Заметка','<p>В памяти до закрытия отчёта.</p><textarea rows="5" maxlength="1600"></textarea><div class="actions">'+btn('store','Сохранить','primary')+'</div>');$('textarea').value=files[idx].notes.get(sel)||'';return}
+ if(k==='store'){let n=files[idx].notes,t=$('textarea').value.trim();if(t)n.set(sel,t);else n.delete(sel);dlg.close()}
+ if(k==='related'){
+ focus={index:sel,scroll:$('.split>div:first-child')?.scrollTop||0};page='time';paint();window.scrollTo(0,0);return
+ }
+ if(k==='unfocus'){
+ if(focus.session!=null)return go('shield')
+ const save=focus;focus=null;page='find';sel=save.index;paint()
+ const list=$('.split>div:first-child');if(list)list.scrollTop=save.scroll;return
+ }
+ if(k==='gameRun'||k==='session'){
+ const n=k==='gameRun'?r.Runs[i].Record:i;go('time');if(n)run=String(n);else if(k==='gameRun')focus={session:i}
+ }
+ if(k==='utc')utc=!utc
+ if(k==='more')limit+=80
+ if(k==='diff'){
+ const keys=x=>new Set((x.Evidence||[]).map(e=>[e.Rule,e.Title,e.Fact].join(' · ')))
+ const left=keys(files[i].data),right=keys(r)
+ const diff=(a,b)=>[...a].filter(v=>!b.has(v)).map(v=>'<p>'+esc(v)+'</p>').join('')||blank('Нет различий')
+ return pop('Сравнение находок','<p>Сопоставление по правилу, названию и описанию. Сеансы могут различаться.</p><br><h3>Только в текущем</h3>'+diff(right,left)+'<h3>Только в выбранном</h3>'+diff(left,right))
+ }
+ const list=$('.split>div:first-child'),scroll=list?.scrollTop||0;paint()
+ if($('.split>div:first-child'))$('.split>div:first-child').scrollTop=scroll
+}
+document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(!b||b.disabled)return;b.disabled=true;act(b.dataset.a).catch(e=>warn(e.message)).finally(()=>b.disabled=false)})
 document.addEventListener('change',e=>{
- if(e.target.id==='consent')$('#start').disabled=!e.target.checked;
- if(e.target.id==='mailok')$('#mail').hidden=!e.target.checked;
- if(e.target.id==='save')saved=e.target.checked;
- if($('#consent')&&e.target.id!=='consent'){$('#consent').checked=false;$('#start').disabled=true}
-});
-document.addEventListener('click',async e=>{
- const a=e.target.closest('button')?.dataset.a;
- if(!a||busy||!data)return;
- if(data.Running&&!['cancel','finish'].includes(a)){toast('Дождитесь окончания проверки или отмените её.');return}
- busy=true;
- try{
- if(a in names)page=a;
- else if(a.startsWith('mode-'))mode=a.slice(5);
- else if(a.startsWith('v-'))variant=Number(a.slice(2));
- else if(a.startsWith('day-')){
- days=Number(a.slice(4));
- document.querySelectorAll('[data-a^=day-]').forEach(x=>x.classList.toggle('active',x.dataset.a===a));
- $('#consent').checked=false;$('#start').disabled=true;return
- }
- else if(a==='start'){
- const mail=!!$('#mailok')?.checked;
- if(mail&&(!$('#mail').checkValidity()||!$('#mail').value.trim()))throw Error('Введите корректную почту или снимите флажок.');
- const opt=$('#firmware')?.files?.[0];let digest='';
- if(!$('#consent')?.checked)return;
- if(opt){
- if(!opt.size||opt.size>67108864)throw Error('Выберите непустой файл до 64 МиБ.');
- digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await opt.arrayBuffer()))).map(n=>n.toString(16).padStart(2,'0')).join('');
- }
- data=await api('start',JSON.stringify({...await extras(),Mode:mode,Cross:!!$('#cross')?.checked,Deep:!!$('#deep')?.checked,FirmwareHash:digest,Consent:$('#consent').checked,Save:$('#save').checked,Watch:mode==='game'&&variant===1,After:mode==='game'&&variant===2,Days:days,Email:mail?$('#mail').value.trim():'',MailConsent:mail}));page='running';
- }else if(a==='cancel'||a==='finish'){data=await api(a)}
- else if(a==='last'||a.startsWith('past-')){report=a==='last'?data.Result:data.History[Number(a.slice(5))];page='result'}
- else if(a==='clear'){if(!confirm('Удалить все сохранённые отчёты на этом компьютере?'))return;data=await api('clear');report=null}
- else if(a==='update'){
- const f=$('#pack').files[0],key=$('#key').value.trim();if(!f||f.size>2097152||!/^[a-f0-9]{64}$/i.test(key))throw Error('Нужны файл до 2 МиБ и SHA-256 ключа.');
- data=await api('update',f,key);toast('Подпись проверена. База обновлена.')
- }else if(a==='export'){
- const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),link=document.createElement('a');
- link.href=URL.createObjectURL(blob);link.download='NovaRP-'+report.ID+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),4000);return
- }
- render();if(!a.startsWith('day-')&&!a.startsWith('v-'))scrollTo(0,0)
- }catch(err){toast(err.message)}finally{busy=false}
-});
-refresh();setInterval(()=>{if(data?.Running||!data)refresh()},800);setInterval(()=>{if(data&&!data.Running)api('ping').catch(e=>toast(e.message))},16000);
-
-function signature(x){return ({Valid:'Подпись действительна',NotSigned:'Нет подписи',HashMismatch:'Повреждённая подпись',NotTrusted:'Нет доверия к издателю'})[x]||'Подпись не проверена'}
-function stats(r){
- const x=r.Stats;if(!x||r.Mode==='web')return '';
- let cells=r.Mode==='game'?[['Файлы',x.Files],['Заголовки PE',x.Headers],['Области памяти',x.Regions],['События',x.Events],['Статусы подписи',x.Signatures],['Снимки',x.Snapshots]]:
- [['Устройства PCI',r.Devices?.length||0],['Версии прошивок',r.Devices?.filter(d=>d.Firmware).length||0],['Данные подписи',r.Devices?.filter(d=>d.Signed).length||0]];
- return `<div class="metrics">${cells.map(([k,n])=>`<div><b>${Number(n).toLocaleString('ru-RU')}</b><small>${k}</small></div>`).join('')}</div>`
-}
-document.addEventListener('input',e=>{if(e.target.id==='filter'){let q=e.target.value.toLowerCase();document.querySelectorAll('#modules details').forEach(n=>n.hidden=!n.textContent.toLowerCase().includes(q))}})
-
-function sessionView(v){
- if(!v)return '';
- function list(title,rows){
-  if(!rows?.length)return '';
-  return `<details><summary>${title} · ${rows.length}</summary><div class="sessionList">${rows.map(x=>`<div class="sessionRow"><small>${fmt(x.Time)}</small><div><b>${esc(x.Name)}</b><p>${esc(x.Detail)}</p>${x.Hash?`<small class="mono">${esc(x.Hash)}</small>`:''}</div><small>${esc(x.Source)}</small></div>`).join('')}</div></details>`;
- }
- return `<section class="panel block"><h3>Хронология игры · ${esc(v.Game)}</h3><p>${fmt(v.Start)} · ${esc(v.Source)} ${esc(v.GUID||'')}</p>
- ${list("За 30 минут до игры",v.Before)}
- ${list("События игрового процесса",v.Activity)}
- <p>${v.GUID?'Загрузка библиотеки или доступ к процессу сами по себе не доказывают инъекцию.':'Нет связанного запуска Sysmon. События других сеансов исключены.'} Одна программа может встречаться в нескольких источниках.</p></section>`
-}
-
-function investigationView(r){
- const cases=r.Cases||[],runs=r.Runs||[];
- const history=runs.length?`<section class="panel block"><details class="runbox" open><summary>Игровые сеансы · ${runs.length}</summary>
- <p>Для Sysmon показаны события запуска из журнала. Для других источников учитываются доступные отметки активности. Несколько источников могут описывать одно событие. Прочерк означает отсутствие связи по GUID.</p>
- <div class="runscroll"><table><thead><tr><th>Запуск</th><th>Источник</th><th>120–30 мин</th><th>30–0 мин</th><th>Обращения</th><th>Модули</th><th>Удаления после выхода</th></tr></thead>
- <tbody>${runs.map(x=>`<tr><td>${esc(x.Game)}<br><small>${fmt(x.Start)}</small>${x.End?`<br><small>До ${fmt(x.End)}</small>`:''}</td><td>${esc(x.Source)}</td><td>${x.Early}</td><td>${x.Before}</td><td>${x.GUID?x.Contacts:'—'}</td><td>${x.GUID?x.Loads:'—'}</td><td>${x.End?x.After:'—'}</td></tr>`).join('')}</tbody></table></div></details></section>`:'';
- if(!cases.length)return history;
- return history+`<section class="panel block"><div class="row"><h3>Карточки программ · ${cases.length}</h3><input type="search" id="caseSearch" placeholder="Поиск по имени, хешу или событию"></div>
- <p>Совпадение хеша связывает содержимое. Одно имя может принадлежать разным программам.</p>
- <div id="dossiers">${cases.map(c=>`<details><summary>${esc(c.Name)} <small> · Связанных сеансов ${c.Sessions} · Перед игрой ${c.Prior} · Записей ${c.Observations.length}</small></summary>
- <p class="mono">${esc(c.Hash||'Нет SHA-256 · связь только по имени или пути')}</p>
- ${c.Observations.map(x=>`<div class="sessionRow"><small>${fmt(x.Time)}</small><div><b>${esc(x.Name)}</b><p>${esc(x.Detail)}</p></div><small>${esc(x.Source)}</small></div>`).join('')}</details>`).join('')}</div>
- <p id="noMatch" hidden>По вашему запросу ничего не найдено.</p></section>`
-}
-document.addEventListener('input',e=>{
- if(e.target.id!=='caseSearch')return;
- let n=0;for(const x of document.querySelectorAll('#dossiers details')){x.hidden=!x.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());if(!x.hidden)n++}
- $('#noMatch').hidden=!!n
+ const t=e.target
+ if(t.id==='open'){if(admin)load(t.files[0]).catch(e=>warn(e.message));t.value=''}
+ if(t.id==='motion')document.body.classList.toggle('reduce',t.checked)
+ if(t.id==='clock'){utc=t.checked;paint()}
+ if(t.id==='run'){run=t.value;tab=0;paint()}
 })
+let delay
+document.addEventListener('input',e=>{if(e.target.id==='search'){term=e.target.value.trim().toLowerCase();limit=80;clearTimeout(delay);delay=setTimeout(paint,140)}})
+document.addEventListener('keydown',e=>{
+ if(dlg.open)return
+ if(e.ctrlKey&&e.code==='KeyO'&&admin){e.preventDefault();$('#open').click()}
+ if(screen!=='desk')return
+ if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();$('#search').focus();$('#search').select()}
+ if(e.key==='Escape'){term='';$('#search').value='';paint()}
+ if(page==='find'&&!term&&e.target.tagName!=='INPUT'&&e.target.tagName!=='SELECT'&&['ArrowUp','ArrowDown'].includes(e.key)){
+ const a=filterIDs(),n=a[a.indexOf(sel)+(e.key==='ArrowDown'?1:-1)]
+ if(n!=null){e.preventDefault();sel=n;paint();$('.item.on')?.scrollIntoView({block:'nearest'})}
+ }
+})
+document.addEventListener('dragover',e=>{
+ e.preventDefault()
+ if(admin&&!dlg.open){document.body.classList.add('dropzone');e.dataTransfer.dropEffect='copy'}
+})
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('dropzone')})
+document.addEventListener('drop',e=>{
+ e.preventDefault();document.body.classList.remove('dropzone')
+ if(!admin||dlg.open)return
+ const incoming=e.dataTransfer.files
+ if(incoming.length!==1||!incoming[0].name.toLowerCase().endsWith('.json'))return warn('Перетащите один JSON-отчёт.')
+ load(incoming[0]).catch(e=>warn(e.message))
+})
+document.addEventListener('visibilitychange',()=>document.body.classList.toggle('paused',document.hidden))
+api('state').then(s=>{st=s;admin=s.Role==='admin';if(admin)document.title+=' Admin';if(s.Running)scan();else if(s.Result)result(s.Result);else home()
+ setInterval(()=>api('ping').catch(()=>warn('Локальный сеанс недоступен. Перезапустите приложение.')),15000)
+}).catch(e=>{main.textContent='Не удалось подключиться к локальному процессу. Запустите EXE повторно. '+e.message})

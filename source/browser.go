@@ -45,14 +45,36 @@ func hostMatch(raw string, list []string) string {
 	}
 	return ""
 }
+func (s *Scan) browserChecks() {
+	if s.ctx.Err() != nil || s.req.Mode != "game" || !(s.req.Cross || s.req.BrowserHistory) {
+		return
+	}
+	first := len(s.r.Sources)
+	s.browsers()
+	for i := first; i < len(s.r.Sources); i++ {
+		s.r.Sources[i].Optional = true
+	}
+	if s.ctx.Err() == nil && s.req.Cross {
+		s.crossLink()
+		s.zones()
+	}
+}
+
 func (s *Scan) history(path, name string, ff bool, days int) {
+	// CONFLICT: even mode=ro can create WAL shared memory. Ignore live sidecars.
+	for _, suffix := range []string{"-wal", "-journal"} {
+		if st, e := os.Lstat(path + suffix); e == nil && st.Size() > 0 || e != nil && !os.IsNotExist(e) {
+			s.extra(name, "Есть несведённый журнал SQLite или нет доступа. Данные могут быть неполными.", false)
+			break
+		}
+	}
 	ctx, stop := context.WithTimeout(s.ctx, 35*time.Second)
 	defer stop()
 	p := filepath.ToSlash(path)
 	if !strings.HasPrefix(p, "/") {
 		p = "/" + p
 	}
-	u := url.URL{Scheme: "file", Path: p, RawQuery: "mode=ro&_pragma=query_only(1)&_pragma=trusted_schema(0)&_pragma=busy_timeout(1200)"}
+	u := url.URL{Scheme: "file", Path: p, RawQuery: "mode=ro&immutable=1&_pragma=query_only(1)&_pragma=trusted_schema(0)&_pragma=busy_timeout(1200)"}
 	db, err := sql.Open("sqlite3", u.String())
 	if err != nil {
 		s.source(name, "SQLite недоступна", false)
@@ -69,16 +91,18 @@ func (s *Scan) history(path, name string, ff bool, days int) {
 		queries = []string{"SELECT p.url,v.visit_date,CASE WHEN v.visit_type=7 THEN 1 ELSE 0 END FROM moz_historyvisits v JOIN moz_places p ON v.place_id=p.id WHERE v.visit_date>=?"}
 	}
 	start := time.Now().AddDate(0, 0, -days).UnixMicro()
-	if !ff {
+	if (s.req.Cross || s.req.Mode == "game") && !s.req.BrowserHistory {
+		queries = nil
+	} else if !ff {
 		s.downloadNames(ctx, db, name, start)
 	}
-	if s.req.Cross {
-		if ff {
-			return
-		}
-		queries = []string{"SELECT c.url,d.end_time,lower(hex(d.hash)) FROM downloads d JOIN downloads_url_chains c ON c.id=d.id WHERE d.end_time>=? AND d.state=1 AND typeof(d.hash)='blob' AND length(d.hash)=32"}
+	hashIndex := -1
+	if s.req.Cross && !ff {
+		hashIndex = len(queries)
+		queries = append(queries, "SELECT c.url,d.end_time,lower(hex(d.hash)) FROM downloads d JOIN downloads_url_chains c ON c.id=d.id WHERE d.end_time>=? AND d.state=1 AND typeof(d.hash)='blob' AND length(d.hash)=32")
 	}
 	for i, q := range queries {
+		hashes := i == hashIndex
 		label := name + " · посещения"
 		if ff {
 			label += " и загрузки"
@@ -88,7 +112,7 @@ func (s *Scan) history(path, name string, ff bool, days int) {
 		// Restrict the projection in SQLite. Paths, queries, fragments and
 		// authorities containing userinfo never leave the SQL engine.
 		q = "WITH raw(u,stamp,k) AS (" + q + "), split AS (SELECT substr(u,1,instr(u,'://')+2) AS scheme, substr(u,instr(u,'://')+3) AS rest,stamp,k FROM raw), hosts AS (SELECT scheme,substr(rest,1,min(instr(rest||'/','/'),instr(rest||'?','?'),instr(rest||'#','#'))-1) AS authority,stamp,k FROM split) SELECT scheme||authority,stamp,k FROM hosts WHERE instr(authority,'@')=0 AND length(authority)<=300 AND lower(scheme) IN ('http://','https://')"
-		if s.req.Cross {
+		if hashes {
 			label = name + " · SHA-256 загрузок"
 		}
 		rows, e := db.QueryContext(ctx, q, start+off)
@@ -109,7 +133,7 @@ func (s *Scan) history(path, name string, ff bool, days int) {
 			var kind int
 			var hash string
 			var dst any = &kind
-			if s.req.Cross {
+			if hashes {
 				dst = &hash
 			}
 			if rows.Scan(&raw, &stamp, dst) != nil {
@@ -126,7 +150,7 @@ func (s *Scan) history(path, name string, ff bool, days int) {
 				continue
 			}
 			if h := hostMatch(raw, s.rules.Domains); h != "" {
-				if s.req.Cross {
+				if hashes {
 					if s.downloads == nil {
 						s.downloads = map[string]download{}
 					}
@@ -151,8 +175,8 @@ func (s *Scan) history(path, name string, ff bool, days int) {
 			ok = false
 		}
 		rows.Close()
-		if s.req.Cross {
-			s.source(label, fmt.Sprintf("Записей с хешами %d · совпавших доменов %d. Без сохранённого SHA-256 сопоставление недоступно.", n, len(found)), ok && n > 0)
+		if hashes {
+			s.counted(label, fmt.Sprintf("Записей с хешами %d · совпавших доменов %d. Без сохранённого SHA-256 сопоставление недоступно.", n, len(found)), n, ok)
 			continue
 		}
 		for k, a := range found {
@@ -160,13 +184,14 @@ func (s *Scan) history(path, name string, ff bool, days int) {
 			if strings.HasPrefix(k, "Запись о загрузке") {
 				severity = "review"
 			}
-			s.add(Evidence{time.UnixMicro(a.at).UTC().Format(time.RFC3339), label, k, fmt.Sprintf("Записей %d · указано последнее время", a.count), "Переход по ссылке, исследование или прерванная загрузка. Запуск и использование не установлены.", severity})
+			s.add(Evidence{Time: time.UnixMicro(a.at).UTC().Format(time.RFC3339), Source: label, Title: k, Fact: fmt.Sprintf("Записей %d · указано последнее время", a.count), Alternative: "Переход по ссылке, исследование или прерванная загрузка. Запуск и использование не установлены.", Kind: severity})
 		}
 		detail := fmt.Sprintf("Совпавших групп %d · окно %d дн.", len(found), days)
 		if !ok {
 			detail += " · чтение неполное или неверные даты"
 		}
-		s.source(label, detail, ok)
+		s.counted(label, detail, n, ok)
+		s.r.Sources[len(s.r.Sources)-1].Optional = false // browserChecks makes embedded checks optional.
 	}
 }
 func installed(name string) bool {
@@ -185,22 +210,17 @@ func installed(name string) bool {
 	return false
 }
 func (s *Scan) browsers() {
-	if !s.req.Cross {
-		s.step("Поиск профилей текущего пользователя", 8)
-	} else {
-		s.step("Сверка хешей завершённых загрузок", 97)
-	}
+	s.step("Проверка выбранных данных браузеров", 97)
 	list := browserList()
 	profiles := 0
-	for i, b := range list {
+	for _, b := range list {
 		if s.ctx.Err() != nil {
 			return
 		}
-		if !s.req.Cross {
-			s.step("История · "+b.Name, 12+80*i/len(list))
-		} else if b.Firefox {
+		if b.Firefox && !s.req.BrowserHistory {
 			continue
 		}
+		s.step("Сверка данных · "+b.Name, 97)
 		present := installed(b.Name)
 		if present {
 			s.source(b.Name+" · установка", "Найден исполняемый файл в штатном каталоге", true)
@@ -212,7 +232,7 @@ func (s *Scan) browsers() {
 		entries, e := os.ReadDir(b.Root)
 		if os.IsNotExist(e) {
 			if present {
-				s.source(b.Name, "Не найден каталог профилей", false)
+				s.dependent(b.Name, "Не найден каталог профилей", false)
 			}
 			continue
 		}
@@ -241,7 +261,7 @@ func (s *Scan) browsers() {
 				name := filepath.Base(p)
 				_, pe := os.Stat(filepath.Join(p, "prefs.js"))
 				if (b.Firefox && pe == nil) || name == "Default" || strings.HasPrefix(name, "Profile ") {
-					s.source(b.Name, "Профиль без истории", false)
+					s.dependent(b.Name, "Профиль без истории", false)
 				}
 				continue
 			}
@@ -255,8 +275,8 @@ func (s *Scan) browsers() {
 			s.history(path, label, b.Firefox, s.req.Days)
 		}
 		if count == 0 {
-			s.source(b.Name, "Каталог найден, доступной истории нет", false)
+			s.dependent(b.Name, "Каталог найден, доступной истории нет", false)
 		}
 	}
-	s.source("Профили браузеров", fmt.Sprintf("Найдено баз %d · стандартные каталоги текущей учётной записи", profiles), profiles > 0)
+	s.dependent("Профили браузеров", fmt.Sprintf("Найдено баз %d · стандартные каталоги текущей учётной записи", profiles), profiles > 0)
 }

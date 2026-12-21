@@ -11,10 +11,10 @@
     "#1": {
       "0409": {
         "identity": {
-          "name": "NovaRP.Inspector",
-          "version": "3.0.0.0"
+          "name": "Nova.Sentinel",
+          "version": "1.0.0.0"
         },
-        "description": "Nova RP",
+        "description": "Nova Sentinel",
         "minimum-os": "win7",
         "execution-level": "as invoker",
         "ui-access": false,
@@ -36,22 +36,22 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "3.0.0.0",
-          "product_version": "3.0.0.0"
+          "file_version": "1.0.0.0",
+          "product_version": "1.0.0.0"
         },
         "info": {
           "0409": {
             "Comments": "",
             "CompanyName": "",
-            "FileDescription": "Nova RP",
-            "FileVersion": "3.0.0",
+            "FileDescription": "Nova Sentinel",
+            "FileVersion": "1.0.0",
             "InternalName": "",
             "LegalCopyright": "",
             "LegalTrademarks": "",
-            "OriginalFilename": "Nova RP.exe",
+            "OriginalFilename": "Nova Sentinel.exe",
             "PrivateBuild": "",
-            "ProductName": "Nova RP",
-            "ProductVersion": "3.0.0",
+            "ProductName": "Nova Sentinel",
+            "ProductVersion": "1.0.0",
             "SpecialBuild": ""
           }
         }

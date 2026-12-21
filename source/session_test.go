@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"nova/internal/catalog"
+	"nova/source/internal/catalog"
 	"strings"
 	"testing"
 	"time"

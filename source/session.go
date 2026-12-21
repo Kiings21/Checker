@@ -45,13 +45,10 @@ func (s *Scan) timeline() {
 		if t.IsZero() || t.After(nowTime) {
 			continue
 		}
-		if key, rule, ok := s.keywordHit(basename(v.Image)); s.req.Deep && ok && !s.trusted(v.Hash) {
-			s.add(Evidence{v.When, sysref(v), "Запуск с совпадением имени", basename(v.Image) + " · " + key + " · " + rule.Reference, "Имя файла не устанавливает его содержимое и назначение.", "info"})
-		}
 		if s.req.Deep {
 			s.starts = append(s.starts, launchRecord{t, v.Image, "Sysmon 1", v.Hash, v.Record})
 		}
-		if !gameImage(v.Image) || v.Guid == "" || v.Record <= 0 {
+		if !gameImage(v.Image) || !knownActor(v.Guid) || v.Record <= 0 {
 			continue
 		}
 		if !s.liveStart.IsZero() {
@@ -69,7 +66,7 @@ func (s *Scan) timeline() {
 	if s.liveStart.IsZero() && s.req.Deep {
 		sort.SliceStable(s.starts, func(i, j int) bool { return s.starts[i].at.After(s.starts[j].at) })
 		for _, l := range s.starts {
-			if (l.source == "Prefetch" || l.source == "BAM" || l.source == "DAM" || l.source == "UserAssist") && !start.IsZero() {
+			if (l.source == pcaLog || l.source == "Prefetch" || l.source == "BAM" || l.source == "DAM" || l.source == "UserAssist") && !start.IsZero() {
 				continue
 			}
 			if !gameImage(l.path) || l.at.IsZero() || l.at.After(nowTime) || !l.at.After(start) {
@@ -90,9 +87,9 @@ func (s *Scan) timeline() {
 		}
 	}
 	if start.IsZero() {
-		s.extra("Хронология игры", "Нет времени запуска. Порядок событий не восстановлен.", false)
+		s.dependent("Хронология игры", "Нет времени запуска. Порядок событий не восстановлен.", false)
 		if s.req.After {
-			s.source("Последний сеанс", "Не найден запуск с идентификатором процесса Sysmon.", false)
+			s.source("Последний сеанс", "Нет надёжной отметки запуска в доступной истории. Проверьте выбранный период и источники.", false)
 		}
 		return
 	}
@@ -113,7 +110,7 @@ func (s *Scan) timeline() {
 			}
 			ref := l.source
 			label := "Отметка активности в реестре"
-			if l.source == "Prefetch" {
+			if l.source == "Prefetch" || l.source == pcaLog {
 				label = "Системная отметка запуска · владелец неизвестен"
 			}
 			if l.record > 0 {
@@ -124,8 +121,10 @@ func (s *Scan) timeline() {
 			}
 			a.Before = append(a.Before, SessionRow{stamp(l.at), basename(l.path), ref, label, l.hash})
 		}
-		s.extra("30 минут до игры", fmt.Sprintf("Записей %d · максимум 200. Источники могут пересекаться.", len(a.Before)), !cut && len(a.Before) > 0)
+		s.counted("30 минут до игры", fmt.Sprintf("Записей %d · максимум 200. Источники могут пересекаться.", len(a.Before)), len(a.Before), !cut)
 	}
+	windows := lifetimes(events)
+	life := windows[game.Guid]
 	origins := map[string]Event{}
 	associated := map[string]Event{}
 	deleted := map[string]map[string]bool{}
@@ -150,8 +149,8 @@ func (s *Scan) timeline() {
 		}
 		ref := sysref(v)
 		if v.ID == 23 || v.ID == 26 {
-			x, ok := associated[v.Hash]
-			if !ok || v.Hash == "" || !strings.EqualFold(v.File, firstNonEmpty(x.Module, x.Image)) || parseTime(x.When).After(t) || !near(x.When, v.When, time.Hour) {
+			x, ok := associated[fileKey(v.File, v.Hash)]
+			if !ok || !validHash(v.Hash) || x.Record >= v.Record || parseTime(x.When).After(t) || !near(x.When, v.When, time.Hour) {
 				continue
 			}
 			actor := basename(v.Image)
@@ -164,8 +163,11 @@ func (s *Scan) timeline() {
 			}
 			deleted[v.Guid][v.Hash] = true
 			if len(deleted[v.Guid]) == 2 {
-				s.add(Evidence{v.When, ref, "Один процесс удалил несколько связанных файлов", actor + " · " + v.Guid + " · сеанс " + game.Guid + " · совпали пути и SHA-256. См. хронологию.", "Возможны обновление, карантин или очистка временных файлов. Автоматический характер не установлен.", "info"})
+				s.add(Evidence{Run: game.Record, Time: v.When, Source: ref, Tag: "cleanup", Title: "Один процесс удалил несколько связанных файлов", Fact: actor + " · " + v.Guid + " · сеанс " + game.Guid + " · совпали пути и SHA-256. См. хронологию.", Alternative: "Возможны обновление, карантин или очистка временных файлов. Автоматический характер не установлен.", Kind: "info"})
 			}
+			continue
+		}
+		if life.invalid || (life.stop.ID != 0 && v.ID != 5 && (v.Record >= life.stop.Record || t.After(parseTime(life.stop.When)))) {
 			continue
 		}
 		if v.ID == 8 || v.ID == 10 {
@@ -181,10 +183,10 @@ func (s *Scan) timeline() {
 				label = "Доступ к процессу · " + v.Access
 			}
 			hash := ""
-			if x, ok := origins[v.Guid]; ok && strings.EqualFold(x.Image, v.Image) && !parseTime(x.When).After(t) {
+			if x, ok := origins[v.Guid]; ok && x.Record > 0 && x.Record < v.Record && strings.EqualFold(x.Image, v.Image) && !parseTime(x.When).After(t) {
 				hash = x.Hash
 				if hash != "" {
-					associated[hash] = x
+					associated[fileKey(v.Image, hash)] = v
 				}
 				label += fmt.Sprintf(" · запуск №%d", x.Record)
 			}
@@ -199,12 +201,9 @@ func (s *Scan) timeline() {
 			if v.Module == "" {
 				continue
 			}
-			if v.Hash != "" {
+			if validHash(v.Hash) {
 				loads++
-				associated[v.Hash] = v
-			}
-			if key, rule, ok := s.keywordHit(basename(v.Module)); ok && !s.trusted(v.Hash) {
-				s.add(Evidence{v.When, ref, "Совпадение имени загруженного модуля", basename(v.Module) + " · " + key + " · " + rule.Reference + " · " + game.Guid, "Название может совпадать случайно. Проверьте происхождение библиотеки.", "info"})
+				associated[fileKey(v.Module, v.Hash)] = v
 			}
 			push(SessionRow{v.When, basename(v.Module), ref, "Загрузка модуля", v.Hash})
 		case 25:
@@ -213,7 +212,11 @@ func (s *Scan) timeline() {
 			push(SessionRow{v.When, a.Game, ref, "Завершение процесса", ""})
 		}
 	}
-	s.extra("Связь событий с игрой", fmt.Sprintf("Событий %d · загрузок с хешем %d. Нужен GUID Sysmon 1. Лимит 1000 строк.", len(a.Activity), loads), game.Guid != "" && !cut && loads > 0)
+	if game.Guid == "" {
+		s.dependent("Связь событий с игрой", "Нет идентификатора игрового процесса Sysmon.", false)
+	} else {
+		s.counted("Связь событий с игрой", fmt.Sprintf("Событий %d · загрузок с хешем %d. Нужен GUID Sysmon 1. Лимит 1000 строк.", len(a.Activity), loads), len(a.Activity), !cut)
+	}
 	if s.req.After {
 		s.source("Последний сеанс", "Для оценки после выхода нужны запуск и загрузки с хешами для одного GUID игры.", loads > 0 && !cut)
 	}
@@ -223,6 +226,8 @@ func (s *Scan) crossLink() {
 	if !s.req.Cross {
 		return
 	}
+	windows := lifetimes(s.targetEvents)
+	var record int64
 	linked := 0
 	check := func(h, path, at, source, action string, run bool) {
 		d, ok := s.downloads[h]
@@ -236,7 +241,11 @@ func (s *Scan) crossLink() {
 		if run {
 			severity = "review"
 		}
-		s.add(Evidence{at, d.Profile + " + " + source, action + " · совпал SHA-256", d.Domain + " · загрузка " + d.At + " · " + basename(path) + " · " + h, "Установлено совпадение содержимого. Возможны легитимный файл, зеркало или перенаправление. Это не доказывает применение чита.", severity})
+		b := single
+		if record > 0 && validHash(h) && !parseTime(d.At).IsZero() && !parseTime(at).IsZero() && near(d.At, at, 24*time.Hour) {
+			b = downloadModule
+		}
+		s.add(Evidence{Run: record, basis: b, Time: at, Source: d.Profile + " + " + source, Title: action + " · совпал SHA-256", Fact: d.Domain + " · загрузка " + d.At + " · " + basename(path) + " · " + h, Alternative: "Установлено совпадение содержимого. Возможны легитимный файл, зеркало или перенаправление. Это не доказывает применение чита.", Kind: severity})
 		linked++
 	}
 	for _, m := range s.r.Modules {
@@ -260,7 +269,11 @@ func (s *Scan) crossLink() {
 			}
 		case 7:
 			if gameImage(v.Image) {
+				if windows[v.Guid].contains(v) {
+					record = windows[v.Guid].start.Record
+				}
 				check(v.Hash, v.Module, v.When, sysref(v), "Загрузка в процесс игры", true)
+				record = 0
 			}
 		case 23, 26:
 			if programArtifact(v.File) {
@@ -268,5 +281,5 @@ func (s *Scan) crossLink() {
 			}
 		}
 	}
-	s.extra("Связь загрузок по SHA-256", fmt.Sprintf("Хешей с выбранных доменов %d · связей %d", len(s.downloads), linked), len(s.downloads) > 0)
+	s.dependent("Связь загрузок по SHA-256", fmt.Sprintf("Хешей с выбранных доменов %d · связей %d", len(s.downloads), linked), len(s.downloads) > 0)
 }

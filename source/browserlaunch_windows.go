@@ -36,7 +36,7 @@ func chooseBrowser(url string) (bool, error) {
 	filter := append(windows.StringToUTF16("Браузер (*.exe)"), windows.StringToUTF16("*.exe")...)
 	filter = append(filter, 0)
 	o := openFileName{filter: &filter[0], file: &buf[0], fileMax: uint32(len(buf)), filterIndex: 1,
-		title: wide("Nova RP · Выберите установленный браузер"), initial: wide(os.Getenv("ProgramFiles")),
+		title: wide("Nova Sentinel · Выберите установленный браузер"), initial: wide(os.Getenv("ProgramFiles")),
 		flags: 0x80000 | 0x1000 | 0x800 | 0x8 | 0x4}
 	o.size = uint32(unsafe.Sizeof(o))
 	result, _, _ := dialog.NewProc("GetOpenFileNameW").Call(uintptr(unsafe.Pointer(&o)))
@@ -52,7 +52,7 @@ func chooseBrowser(url string) (bool, error) {
 	if !filepath.IsAbs(file) || len(filepath.VolumeName(file)) != 2 || !strings.EqualFold(filepath.Ext(file), ".exe") {
 		return false, fmt.Errorf("Выберите локальный EXE-файл браузера.")
 	}
-	answer, _ := windows.MessageBox(0, wide("Запустить выбранный браузер?\n\n"+file+"\n\nПодтверждайте только знакомое приложение."), wide("Nova RP"), windows.MB_OKCANCEL|windows.MB_ICONQUESTION|windows.MB_DEFBUTTON2)
+	answer, _ := windows.MessageBox(0, wide("Запустить выбранный браузер?\n\n"+file+"\n\nПодтверждайте только знакомое приложение."), wide("Nova Sentinel"), windows.MB_OKCANCEL|windows.MB_ICONQUESTION|windows.MB_DEFBUTTON2)
 	if answer != 1 {
 		return false, nil
 	}
@@ -71,9 +71,22 @@ func openApp(address string, choose bool) (bool, error) {
 		defer windows.CoUninitialize()
 	}
 	if !choose {
+		if installedApp(address) {
+			return true, nil
+		}
 		if windows.ShellExecute(0, wide("open"), wide(address), nil, nil, windows.SW_SHOWNORMAL) == nil {
 			return true, nil
 		}
 	}
 	return chooseBrowser(address)
+}
+
+func launchBrowser(path, address string) bool {
+	c := exec.Command(path, "--app="+address, "--window-size=1280,850")
+	c.Dir = filepath.Dir(path)
+	if c.Start() != nil {
+		return false
+	}
+	go c.Wait()
+	return true
 }
