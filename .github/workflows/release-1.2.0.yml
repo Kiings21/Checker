@@ -1,0 +1,26 @@
+name: Publish Nova Sentinel 1.2.0
+on:
+  push:
+    branches: [release/v1.2.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify SHA-256, registry enumeration and both Windows applications
+        shell: pwsh
+        run: |
+          ./tests/windows-smoke.ps1 -Folder ./release
+      - name: Publish verified Windows files
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.2.0 release/Checker.exe release/Admin.exe release/SHA256SUMS.txt --title "Nova Sentinel 1.2.0" --target 4323e0322027c7cb028b21f503f2c64e0b1e69ce --notes-file release/README.md
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gh release view v1.2.0 --json url,assets,tagName
