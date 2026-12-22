@@ -14,7 +14,8 @@ import (
 
 // Set by the release build. The analyst binary cannot initiate collection.
 
-const build = "1.1.1"
+const build = "1.2.0"
+const previousPatch = "1.1.1"
 const registryBuild = "1.1.0"
 const stableBuild = "1.0.0"
 const priorBuild = "1.0.0-rc1"
@@ -88,7 +89,7 @@ func importReport(b []byte) (Report, error) {
 	var r Report
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
-	if checkJSON(b) != nil || d.Decode(&r) != nil || !reportID.MatchString(r.ID) || r.Engine != "sentinel/1" || (r.Build != build && r.Build != registryBuild && r.Build != stableBuild && r.Build != priorBuild) || r.Mode != "game" && r.Mode != "dma" || parseTime(r.Start).IsZero() || parseTime(r.End).Before(parseTime(r.Start)) || len(r.Evidence) > 500 || len(r.Devices) > 1500 || len(r.Modules) > 1500 || len(r.Sources) > 5000 {
+	if checkJSON(b) != nil || d.Decode(&r) != nil || !reportID.MatchString(r.ID) || r.Engine != "sentinel/1" || (r.Build != build && r.Build != previousPatch && r.Build != registryBuild && r.Build != stableBuild && r.Build != priorBuild) || r.Mode != "game" && r.Mode != "dma" || parseTime(r.Start).IsZero() || parseTime(r.End).Before(parseTime(r.Start)) || len(r.Evidence) > 500 || len(r.Devices) > 1500 || len(r.Modules) > 1500 || len(r.Sources) > 5000 {
 		return Report{}, errInput
 	}
 	if !r.validRegChanges() {

@@ -1,16 +1,5 @@
 'use strict'
 
-// All artwork is bundled. The page never fetches fonts, textures or report URLs.
-function orbit(){
- return `<div class="sky" aria-hidden="true"><div class="disc"><svg viewBox="0 0 200 220">
- <defs><linearGradient id="alloy" x2=".82" y2="1"><stop stop-color="#fffadf"/><stop offset=".23" stop-color="#ffdc72"/><stop offset=".49" stop-color="#ffbd32"/><stop offset=".69" stop-color="#fff3ac"/><stop offset="1" stop-color="#d89220"/></linearGradient></defs>
- <path fill="#34220b" stroke="#674319" stroke-width="14" d="M100 12 185 61V159L100 208 15 159V61Z" opacity=".55"/>
- <path stroke="url(#alloy)" stroke-width="11" fill="none" d="M100 12 185 61V159L100 208 15 159V61Z"/>
- <path fill="url(#alloy)" d="M53 152V57L125 119V68H147V163L75 101V152Z"/>
- <path fill="#fff" opacity=".32" d="M53 57 125 119 147 163 75 101Z"/>
- </svg></div></div>`
-}
-
 let dllIndex=0,dllCategory=0,dllQuery='',dllZoom=100,inspector=0,timeZoom=0,timeCenter=0
 function resetStudio(){
  dllIndex=-1;dllCategory=inspector=timeZoom=timeCenter=0
@@ -74,20 +63,27 @@ function atlasBody(){
  if(!a.includes(v)){v=a[0];dllIndex=v.id;inspector=0}
  const n=Math.max(a.indexOf(v)+1,limit)
  return `<div class="moduleShelf"><div class="row"><b>Модули</b>${tag(a.length+' из '+all.length)}</div><div class="shelfRows">${a.slice(0,n).map(dllRow).join('')}${n<a.length?btn('more','Показать ещё'):''}</div></div>
- <div class="panel atlasPanel"><div class="row"><h3>Карта связей</h3><div class="filters">${btn('zoom:-1','−')+btn('zoom:0',dllZoom+'%')+btn('zoom:1','+')}</div></div>
- <div id="viewport" tabindex="0" aria-label="Схема модуля, перетащите для перемещения"><div class="diagram" style="width:${dllZoom}%;min-width:${dllZoom*5.15}px;height:${dllZoom*2.7}px">
- <svg viewBox="0 0 600 270" preserveAspectRatio="none" aria-hidden="true"><path d="M100 135H300C420 135 386 69 500 69M300 135C420 135 386 201 500 201" /></svg>
+ <div class="panel atlasPanel"><div class="row"><h3>Карта связей</h3><div class="filters"><button data-a="zoom:-1" aria-label="Уменьшить" ${dllZoom===100?'disabled':''}>−</button>
+ <button data-a="zoom:0" title="Сбросить масштаб">${dllZoom}%</button>
+ <button data-a="zoom:1" aria-label="Увеличить" ${dllZoom===200?'disabled':''}>+</button></div></div>
+ <div id="viewport" tabindex="0" aria-label="Схема модуля, перетащите для перемещения"><div class="mapSpace" style="--zoom:${dllZoom/100}">
+ <div class="diagram">
+ <svg viewBox="0 0 600 270" preserveAspectRatio="none" aria-hidden="true">
+  <path class="p1" pathLength="1" d="M294 135H102"/>
+  <path class="p2" pathLength="1" d="M294 135L492 67.5"/>
+  <path class="p3" pathLength="1" d="M294 135L492 202.5"/>
+ </svg>
  ${graphNode(0,'dll','Модуль',v.Name)}
- ${graphNode(1,'shield','Наблюдения',[v.live?'Снимки · '+v.Samples:'',v.logs.length?'События · '+v.logs.length:''].filter(Boolean).join(' / '))}
+ ${graphNode(1,'shield','Наблюдения',[v.live?'Снимки · '+(v.Samples??'нет данных'):'',v.logs.length?'События · '+v.logs.length:''].filter(Boolean).join(' / '))}
  ${graphNode(2,'yes','Подпись',sigLabel(v))}
  ${graphNode(3,'find','Связанные находки',String(v.links.size))}
- </div></div><div class="inspector">${inspectNode(v)}</div></div>`
+ </div></div></div><div class="inspector">${inspectNode(v)}</div></div>`
 }
 function graphNode(i,k,label,value){
  return btn('node:'+i,ic(k,20)+`<small>${label}</small><b title="${esc(value)}">${esc(value)}</b>`,'node n'+i+(inspector===i?' active':''))
 }
 function inspectNode(v){
- if(inspector===1)return (v.live?recordLine('Снимки игры · '+v.Samples,time(v.First)+' – '+time(v.Last)):'')+v.logs.map(z=>recordLine(z.Action,time(z.At)+' · '+z.Origin,z.Actor)+(z.Run&&r.Runs?.some(t=>t.Record===z.Run)?btn('session:'+Number(z.Run),'Сеанс №'+Number(z.Run),'flat','time'):'')).join('')
+ if(inspector===1)return (v.live?recordLine('Снимки игры · '+(v.Samples??'нет данных'),time(v.First)+' – '+time(v.Last)):'')+v.logs.map(z=>recordLine(z.Action,time(z.At)+' · '+z.Origin,z.Actor)+(z.Run&&r.Runs?.some(t=>t.Record===z.Run)?btn('session:'+Number(z.Run),'Сеанс №'+Number(z.Run),'flat','time'):'')).join('')
  if(inspector===2)return recordLine(sigLabel(v),v.Signer||'Издатель не указан','Локальная проверка файла. Отсутствие результата само по себе не указывает на нарушение.')
  if(inspector===3)return [...v.links].map(i=>entry(ev()[i],i)).join('')||blank('Нет наблюдений с тем же именем и SHA-256.')
  return `<div class="row"><b>${esc(v.Name)}</b>${hashKey(v.Hash)?btn('copyDLL','Скопировать SHA-256','flat','copy'):tag('Нет SHA-256')}</div><code>${hashKey(v.Hash)}</code><p>${v.key?'Связи по имени и SHA-256. Выберите узел для подробностей.':'Хеш неизвестен. Объединение с другими источниками отключено.'}</p>`
@@ -95,11 +91,19 @@ function inspectNode(v){
 function zoomGraph(step){
  const box=$('#viewport'),canvas=$('.diagram')
  if(!box)return
- const x=(box.scrollLeft+box.clientWidth/2)/canvas.offsetWidth,y=(box.scrollTop+box.clientHeight/2)/canvas.offsetHeight
+ const from=dllZoom/100,oldX=box.scrollLeft,oldY=box.scrollTop
+ const cx=box.clientWidth/2,cy=box.clientHeight/2
  dllZoom=step?Math.min(200,Math.max(100,dllZoom+step*25)):100
- canvas.style.width=dllZoom+'%';canvas.style.minWidth=dllZoom*5.15+'px';canvas.style.height=dllZoom*2.7+'px'
- box.scrollLeft=x*canvas.offsetWidth-box.clientWidth/2;box.scrollTop=y*canvas.offsetHeight-box.clientHeight/2
+ const to=dllZoom/100
+ if(to===from)return
+ // Reserve the final scroll area once. Only the inner drawing moves.
+ canvas.parentNode.style.setProperty('--zoom',to)
+ box.scrollLeft=(oldX+cx)*to/from-cx
+ box.scrollTop=(oldY+cy)*to/from-cy
+ motion.zoom(canvas,box.scrollLeft-oldX,box.scrollTop-oldY,from,to)
  $('[data-a="zoom:0"]').textContent=dllZoom+'%'
+ $('[data-a="zoom:-1"]').disabled=dllZoom===100
+ $('[data-a="zoom:1"]').disabled=dllZoom===200
 }
 document.addEventListener('pointerdown',e=>{
  const box=e.target.closest('#viewport')
@@ -111,7 +115,9 @@ document.addEventListener('pointerdown',e=>{
 })
 document.addEventListener('input',e=>{
  if(e.target.id!=='dllQuery')return
+ const before=motion.capture()
  dllQuery=e.target.value;limit=80;dllZoom=100;inspector=0;$('#atlas').innerHTML=atlasBody()
+ motion.present(before,'dll')
 })
 function timeView(){
  let a=timeline().filter(v=>!run||String(v[4]||0)===run)
@@ -119,7 +125,7 @@ function timeView(){
  const controls=`<div class="filters">${runSelect()+btn('utc',utc?'UTC':'Местное время')}${[0,30,10,1].map(m=>btn('window:'+m,m?'± '+m+' мин':'Всё время',timeZoom===m?'on':'')).join('')}</div>`
  const points=a.map((v,i)=>[v,i]).filter(([v])=>!timeZoom||Math.abs(Date.parse(v[0])-t)<=timeZoom*60000)
  const header=anchor?`<div class="row"><small>${timeZoom?'Центр окна · '+time(anchor[0]):'Выберите время события для приближения'}</small>${tag(points.length+' из '+a.length)}</div>`:''
- return controls+header+section('События и наблюдения',points.slice(0,limit).map(([[at,name,src,id],i])=>`<div class="tick">${Number.isFinite(Date.parse(at))?btn('pin:'+i,time(at),i===timeCenter&&timeZoom?'selected':'flat','time'):tag('Нет времени')}${id!=null?entry(ev()[id],id):recordLine(name,src)}</div>`).join('')+(points.length>limit?btn('more','Показать ещё'):''))
+ return controls+header+section('События и наблюдения',points.slice(0,limit).map(([[at,name,src,id],i])=>`<div class="tick" style="--step:${Math.min(i,9)}">${Number.isFinite(Date.parse(at))?btn('pin:'+i,time(at),i===timeCenter&&timeZoom?'selected':'flat','time'):tag('Нет времени')}${id!=null?entry(ev()[id],id):recordLine(name,src)}</div>`).join('')+(points.length>limit?btn('more','Показать ещё'):''))
 }
 function coverageBar(items){
  const states=['checked','empty','partial','unavailable','na']
@@ -151,17 +157,26 @@ function compareDetails(a,b){
 }
 function studioAct(k,i){
  switch(k){
- case 'scopeGaps':go('list');scope='miss';break
+ case 'scopeGaps':go('list',{scope:'miss'});return true
  case 'dll':
-  if(page!=='dll'||term)go('dll')
+  if(page!=='dll'||term){
+   go('dll',{dll:i})
+   $('.dllrow.on')?.scrollIntoView({block:'nearest'})
+   if(innerWidth<=970)$('#viewport')?.scrollIntoView({block:'nearest'})
+   return true
+  }
   dllIndex=i;inspector=0;dllZoom=100
   break
  case 'dllFilter':dllCategory=i;dllIndex=-1;inspector=0;dllZoom=100;limit=80;break
  case 'zoom':zoomGraph(i);return true
  case 'node':
   inspector=i
-  document.querySelectorAll('.node').forEach(el=>el.classList.toggle('active',el.dataset.a==='node:'+i))
+  document.querySelectorAll('.node').forEach(el=>{
+   const active=el.classList.toggle('active',el.dataset.a==='node:'+i)
+   el.setAttribute('aria-pressed',String(active))
+  })
   $('.inspector').innerHTML=inspectNode(moduleData(r).list[dllIndex])
+  motion.detail($('.inspector'))
   return true
  case 'copyDLL':clip(hashKey(moduleData(r).list[dllIndex].Hash));return true
  case 'pin':timeCenter=i;timeZoom=timeZoom||10;limit=80;break

@@ -329,7 +329,7 @@ func TestBinVolumeCommit(t *testing.T) {
 }
 
 func TestRegistryImportConsistency(t *testing.T) {
-	for _, test := range []string{"before-scan", "after-scan", "inconsistent-frame", "forged-store", "wrong-event", "reordered", "legacy-patch", "future-time"} {
+	for _, test := range []string{"before-scan", "after-scan", "inconsistent-frame", "forged-store", "wrong-event", "reordered", "legacy-patch", "previous-patch", "future-time"} {
 		t.Run(test, func(t *testing.T) {
 			r := regFixture("snapshot").r
 			d := &r.Registry.Changes[0]
@@ -350,6 +350,8 @@ func TestRegistryImportConsistency(t *testing.T) {
 			case "reordered":
 				r = regFixture("mui").r
 				r.Evidence[0].Facts[1].Source = "Sysmon 12 · MUICache №2"
+			case "previous-patch":
+				r.Build = "1.1.1"
 			case "legacy-patch":
 				r.Build = registryBuild
 			case "future-time":
@@ -363,7 +365,7 @@ func TestRegistryImportConsistency(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || len(v.Evidence) != 1 || (v.Evidence[0].Kind == "review") != (test == "legacy-patch") {
+			if err != nil || len(v.Evidence) != 1 || (v.Evidence[0].Kind == "review") != (test == "legacy-patch" || test == "previous-patch") {
 				t.Fatal("unexpected result", test, err)
 			}
 		})

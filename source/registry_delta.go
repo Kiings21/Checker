@@ -272,7 +272,7 @@ func (r Report) validRegChanges() bool {
 	if r.Registry == nil || len(r.Registry.Changes) == 0 {
 		return true
 	}
-	if (r.Build != build && r.Build != registryBuild) || r.Mode != "game" || len(r.Registry.Changes) > len(regStores) {
+	if (r.Build != build && r.Build != previousPatch && r.Build != registryBuild) || r.Mode != "game" || len(r.Registry.Changes) > len(regStores) {
 		return false
 	}
 	seen := map[string]bool{}
@@ -295,7 +295,7 @@ func (r Report) validRegChanges() bool {
 	return true
 }
 func (r Report) supportsRegFinding(e Evidence) bool {
-	if (r.Build != build && r.Build != registryBuild) || r.Registry == nil || !removalProof(&e) {
+	if (r.Build != build && r.Build != previousPatch && r.Build != registryBuild) || r.Registry == nil || !removalProof(&e) {
 		return false
 	}
 	linked := 0

@@ -18,7 +18,11 @@ const paths={
  warn:'M12 2 1 21h22zM12 9v5m0 3v.2',wait:'M22 12a10 10 0 1 1-10-10',dot:'M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0',
  copy:'M8 8h13v13H8zM4 16H3V3h13v1',history:'M2 4v6h6M2 10a10 10 0 1 1 2 9M12 6v6l3 2'}
 const ic=(k,n=18)=>k?`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`:''
-const btn=(a,t,c='',k='')=>`<button data-a="${a}" class="${c}">${ic(k)}${t}</button>`
+const btn=(a,t,c='',k='')=>{
+ const toggle=/^(filter|tab|scope|window|dllFilter|node):/.test(a)
+ const state=toggle?` aria-pressed="${/(^| )(on|active)$/.test(c)}"`:''
+ return `<button data-a="${a}" class="${c}"${state}>${ic(k)}${t}</button>`
+}
 const tag=(t,c='')=>`<span class="tag ${c}">${esc(t)}</span>`
 let focus=null,scope='all',loading=false
 let st,admin=false,r,screen,mode,timer,toastTimer,files=[],idx=0,page='home',term='',kind='all',sel=0,tab=0,run='',limit=80,utc=false
@@ -34,12 +38,20 @@ async function api(path,body=null,headers={}){
 function pop(title,html){dlg.innerHTML=`<div class="row"><h2>${title}</h2>${btn('close','Закрыть','flat','x')}</div>${html}<p id="err" class="orange" role="alert"></p>`;if(!dlg.open)dlg.showModal()}
 const brand=()=>`<div class="brand"><img src="/nova.svg" alt="">Nova Sentinel${admin?'<span>Admin</span>':''}</div>`
 function frame(content,note='Локальный сеанс'){
- main.innerHTML=`<header>${brand()}<div class="push">${btn('settings','Параметры','flat','settings')}</div></header>${content}<footer><span><i class="dot green"></i>  ${note}</span><span>Данные обрабатываются на этом компьютере</span>v${esc(st.Build)}</footer>`
+ main.removeAttribute('aria-busy');main.innerHTML=`<header>${brand()}<div class="push">${btn('settings','Настройки','flat','settings')}</div></header>${content}<footer><span><i class="dot green"></i>  ${note}</span><span>Данные обрабатываются на этом компьютере</span>v${esc(st.Build)}</footer>`
 }
 function home(){
  screen='home'
  const tile=(a,k,title,sub,c)=>btn(a,`${ic(k,25)}<span>${title}<small>${sub}</small></span>${ic('arrow')}`,c)
- frame(`<section class="stage landing">${orbit()}<div class="hero"><div class="eyebrow">NOVA RP <i></i> ${admin?'АНАЛИТИКА':'ЛОКАЛЬНАЯ ПРОВЕРКА'}</div><h1>Nova <strong>Sentinel</strong></h1><p>${admin?'Разбор отчётов и сопоставление находок':'Проверка игровой среды и оборудования'}</p><div class="launch">${admin?tile('open','folder','Открыть отчёт','Выберите или перетащите JSON','primary')+tile('history','history','История','В этом окне · '+files.length,''):tile('game','shield','Начать проверку','Игра и история Windows','primary')+tile('dma','chip','Проверка DMA','Оборудование и драйверы','')}</div>${!admin&&st.Result?'<br>'+btn('last','Последний результат','flat','history'):''}</div></section>`)
+ frame(`<section class="stage landing"><div class="hero">
+  <div class="eyebrow">NOVA RP</div>
+  <h1>${admin?'Разбор отчётов':'Выберите проверку'}</h1>
+  <p>${admin?'Перетащите JSON в это окно или выберите файл.':'Перед запуском можно посмотреть список источников и настроить проверку.'}</p>
+  <div class="launch">${admin?
+   tile('open','folder','Открыть отчёт','Файл JSON с компьютера','featured')+tile('history','history','История','Отчётов в этом окне · '+files.length,''):
+   tile('game','shield','Проверка игры','Игра, файлы и история Windows','featured')+tile('dma','chip','Проверка DMA','Оборудование и драйверы','')}</div>
+  ${!admin&&st.Result?btn('last','Последний результат','flat','history'):''}
+ </div></section>`)
 }
 function consent(m){
  mode=m
@@ -54,13 +66,14 @@ async function start(){
 }
 function scan(){
  screen='scan';began=began||Date.now()
- frame(`<section class="stage light"><div class="scan"><div class="center"><div class="ring"><svg viewBox="0 0 240 240" fill="none"><circle cx="120" cy="120" r="115" stroke="#484638" stroke-width="5" stroke-dasharray="1 6.225"/><circle cx="120" cy="120" r="104" stroke="#29292b" stroke-width="9"/><circle id="arc" cx="120" cy="120" r="104" pathLength="100" stroke="#ffd51c" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" stroke-width="9"/></svg><div id="pct">0%</div></div><b id="message"></b><p id="elapsed"></p></div><div><h2>${st.Mode==='dma'?'Проверка DMA':'Проверка игры'}</h2><br><div id="steps"></div><br><div class="actions">${btn('logs','Подробнее')}${btn('stop','Остановить','flat')}</div></div></div></section>`,'Можно свернуть окно')
+ frame(`<section class="stage"><div class="scan"><div class="center"><div class="ring" role="progressbar" aria-label="Ход проверки" aria-valuenow="0"><svg viewBox="0 0 240 240" fill="none"><circle cx="120" cy="120" r="115" stroke="#484638" stroke-width="5" stroke-dasharray="1 6.225"/><circle cx="120" cy="120" r="104" stroke="#29292b" stroke-width="9"/><circle id="arc" cx="120" cy="120" r="104" pathLength="100" stroke="var(--y)" stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round" stroke-width="9"/></svg><div id="pct">0%</div></div><b id="message" aria-live="polite"></b><p id="elapsed"></p></div><div><h2>${st.Mode==='dma'?'Проверка DMA':'Проверка игры'}</h2><br><div id="steps"></div><br><div class="actions">${btn('logs','Подробнее')}${btn('stop','Остановить','flat')}</div></div></div></section>`,'Можно свернуть окно')
  update()
 }
 function update(){
  if(!st.Running){if(dlg.open)dlg.close();began=null;return result(st.Result)}
  if(dlg.open&&$('#liveLog'))$('#liveLog').innerHTML=liveLog()
  const p=st.Progress,d=st.Mode==='dma',stage=(d?[14,77,98]:[16,35,56,85,98]).filter(v=>v<=p).length
+ $('.ring').setAttribute('aria-valuenow',String(p))
  $('#arc').style.strokeDashoffset=100-p;$('#pct').textContent=p+'%';$('#message').textContent=st.Message;$('#elapsed').textContent=duration({Start:new Date(began).toISOString()})
  if($('#steps').dataset.step!==String(stage)){
  $('#steps').dataset.step=stage
@@ -76,11 +89,12 @@ function result(x){
  if(!x)return home()
  screen='result';r=x
  frame(`<section class="stage"><div class="summary stack"><div class="row"><h1 class="${reviews().length||r.Limited||r.Cancelled||issues().length?'orange':'green'}">${verdict()}</h1>${tag(r.Mode==='game'?'Игра':'DMA')}</div><p>${esc(r.GameState||r.Scope)} · ${reviews().length?'Нарушение не установлено.':esc(r.Outcome)}</p><div class="metrics">${metric('openFindings',reviews().length,'Для разбора','orange')+metric('sources',ratio(),'Источники')+metric('logs',duration(r),'Время проверки')}</div><div class="panel"><h3>Ограничения · ${issues().length}</h3>${issues().slice(0,2).map(c=>`<p>${esc(c.Name)} · ${esc(c.Reason)}</p>`).join('')}${issues().length>2?btn('sources','Все ограничения →','flat'):''}</div><div class="panel"><h3>Что войдёт в отчёт</h3><p>События, программы, хеши, сведения об источниках и оборудовании. Можно просмотреть все поля до сохранения.</p></div><div class="actions">${btn('save','Сохранить отчёт','primary','save')+btn('details','Посмотреть данные')+btn('home','На главную','flat')}</div></div></section>`,'Локальный отчёт')
+ motion.metrics($('.summary'))
 }
 async function load(file){
  if(!file||loading)return
  if(file.size>12582912)throw Error('Максимальный размер — 12 МиБ.')
- loading=true
+ loading=true;main.setAttribute('aria-busy','true')
  try{
  const data=await api('inspect',file);if(dlg.open)dlg.close()
  const previous=files.findIndex(v=>v.data.ID===data.ID)
@@ -90,9 +104,9 @@ async function load(file){
  }
  if(files.length===6){if(files[5].notes.size||files[5].marks.size)throw Error('В памяти шесть отчётов. Закройте один в разделе «История», чтобы сохранить остальные заметки.');files.pop()}
  files.unshift({data,notes:new Map(),marks:new Set()});show(0)
- }finally{loading=false}
+ }finally{loading=false;main.removeAttribute('aria-busy')}
 }
-function show(i){idx=i;r=files[i].data;desk('home')}
+function show(i,target='home'){idx=i;r=files[i].data;desk(target)}
 async function save(data,name,reduced=false){
  const response=await fetch('/export',{method:'POST',headers:{'X-Nova':token,'X-Report':data.ID,'X-Compact':reduced?'1':'0'}})
  if(response.status===422&&!reduced)return pop('Полный отчёт не прошёл проверку импорта','<p>Можно исключить карточки программ, дополнительные строки хронологии и журнал проверки. Находки, факты, модули, запуски и покрытие сохранятся. Полный результат останется в окне.</p><div class="actions">'+btn('compact','Сохранить сокращённый','primary')+btn('close','Отмена')+'</div>')
@@ -102,11 +116,25 @@ async function save(data,name,reduced=false){
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Nova-'+name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),20000)
 }
 const nav=[['home','Обзор'],['find','Находки'],['time','Хронология'],['apps','Программы'],['trash','Реестр и очистка'],['shield','Игра'],['dll','Модули DLL'],['chip','DMA'],['list','Покрытие'],['history','История']]
-function desk(p){
- screen='desk';main.innerHTML=`<header>${brand()}${tag('№ '+r.ID.slice(0,8))}<input class="push" id="search" type="search" placeholder="Поиск по отчёту     Ctrl K" aria-label="Поиск по отчёту">${btn(admin?'open':'back',admin?'Открыть':'Результат','','folder')}${btn('settings','Настройки','flat','settings')}</header><div class="shell"><nav>${nav.filter(([k])=>admin||k!=='history').map(([k,t],i)=>(i===3||i===8?'<div class="sep"></div>':'')+`<button data-a="page:${k}" title="${t}">${ic(k)}<span>${t}</span></button>`).join('')}<small>${admin?'Данные игрока<br>Подлинность не проверена':'Просмотр отчёта'}<br>${esc(r.Build)}</small></nav><section id="desk"></section></div>`
- go(p)
+function navCount(key){
+ const n=key==='find'?reviews().length:key==='dll'?moduleData(r).list.length:key==='list'?issues().length:0
+ return n?`<b class="count">${n}</b>`:''
 }
-function go(p){clearTimeout(delay);resetStudio();scope='all';focus=null;term='';$('#search').value='';kind='all';run='';page=p;tab=0;sel=0;limit=80;paint();$('#desk').classList.remove('arrive');requestAnimationFrame(()=>{if($('#desk'))$('#desk').classList.add('arrive')});window.scrollTo(0,0)}
+function desk(p,options){
+ screen='desk';main.removeAttribute('aria-busy');main.innerHTML=`<header>${brand()}${tag('№ '+r.ID.slice(0,8))}<input class="push" id="search" type="search" placeholder="Поиск по отчёту     Ctrl K" aria-label="Поиск по отчёту">${btn(admin?'open':'back',admin?'Открыть':'Результат','','folder')}${btn('settings','Настройки','flat','settings')}</header><div class="shell"><nav aria-label="Разделы отчёта">${nav.filter(([k])=>admin||k!=='history').map(([k,t],i)=>(i===3||i===8?'<div class="sep"></div>':'')+`<button data-a="page:${k}" title="${t}" aria-label="${t}">${ic(k)}<span>${t}</span>${navCount(k)}</button>`).join('')}<small>${admin?'Версия отчёта':'Просмотр отчёта'}<br>${esc(r.Build)}</small></nav><section id="desk"></section></div>`
+ go(p,options)
+}
+function go(p,options={}){
+ clearTimeout(delay)
+ resetStudio()
+ term='';$('#search').value='';tab=0;limit=80;page=p
+ scope=options.scope??'all';focus=options.focus??null
+ kind=options.kind??'all';run=options.run??'';sel=options.sel??0
+ dllIndex=options.dll??-1
+ window.scrollTo(0,0)
+ paint()
+ if(options.sel!=null)$('.split .item.on')?.scrollIntoView({block:'nearest'})
+}
 const blank=(t='Нет записей по выбранным условиям')=>`<div class="empty">${esc(t)}</div>`
 function entry(e,i){return btn('item:'+i,`<i class="dot ${e.Kind==='review'?'orange':'muted'}"></i><span>${esc(e.Title)}${term?"<p>"+esc(e.Fact)+"</p>":""}<small>${esc(e.Source)} · ${e.TimeInferred?'при сборе ':''}${time(e.Time)}${e.Run?' · №'+e.Run:''}${admin&&files[idx].marks.has(i)?' · просмотрено':''}</small></span>`,'item'+(page==='find'&&i===sel?' on':''))}
 const order=()=>ev().map((e,i)=>i).sort((a,b)=>Number(ev()[b].Kind==='review')-Number(ev()[a].Kind==='review'))
@@ -119,7 +147,7 @@ const timeline=()=>{
 }
 function overview(){
  const n=reviews().length,lim=issues().length,limited=lim||r.Limited||r.Cancelled
- return `<div class="banner ${!n&&!limited?'quiet':''}"><span class="${n||limited?'orange':'green'}">${ic(n||limited?'warn':'shield',33)}</span><div><h2>${verdict()}</h2><p>${admin?'Импорт игрока · подлинность не проверена. ':''}${r.Limited?'Охват ограничен. ':''}Автоматических санкций нет.</p></div>${btn(n?'review':limited?'page:list':'page:find',n?'Начать разбор':limited?'К ограничениям':'К находкам','primary push','arrow')}</div>
+ return `<div class="banner ${!n&&!limited?'quiet':''}"><span class="${n||limited?'orange':'green'}">${ic(n||limited?'warn':'shield',33)}</span><div><h2>${verdict()}</h2><p>${r.Limited?'Охват ограничен. ':''}Автоматических санкций нет.</p></div>${btn(n?'review':limited?'page:list':'page:find',n?'Начать разбор':limited?'К ограничениям':'К находкам','primary push','arrow')}</div>
  <div class="row"><small>${time(r.Start)} · ${duration(r)} · ${esc(r.Scope)} · правила v${r.Version}</small>${btn('copy','Скопировать сводку','flat','copy')}</div>
  <div class="metrics">${metric('review',n,'Требуют разбора','orange')+metric('info',ev().length-n,'Для сведения')+metric('page:list',lim,'Ограничения','yellow')+metric('page:list',ratio(),'Проверено источников')}</div>
  <div class="columns"><div class="panel"><div class="row"><h3>Приоритетные находки</h3>${btn('page:find','Все →','flat')}</div>${order().slice(0,4).map(i=>entry(ev()[i],i)).join('')||blank('Находок в отчёте нет')}</div>
@@ -163,7 +191,7 @@ function findings(){
 }
 const programs=()=>section('Связанные программы',rows(r.Cases||[],v=>`<details><summary>${esc(v.Name)} · ${v.Sessions} сеанс.</summary><p class="mono">${esc(v.Hash)}</p>${(v.Observations||[]).map(o=>recordLine(o.Source,o.Detail,time(o.Time))).join('')}</details>`))
 const modules=()=>moduleResults()
-const devices=()=>section(r.Board||'Устройства PCI',rows(r.Devices||[],v=>`<details><summary>${esc(v.Name||v.ID)} · ${esc(v.Group||v.Class)}</summary>${recordLine(v.ID,v.Location,v.Parent)+recordLine('Драйвер',v.Provider+' '+v.Driver,v.Signer)+recordLine('Состояние',v.Status+' · '+v.Problem,'DMA Remapping · '+(v.Remapping||'нет данных'))}</details>`))
+const devices=()=>section(r.Board||'Устройства PCI',rows(r.Devices||[],v=>`<details><summary>${esc(v.Name||v.ID)} · ${esc(v.Group||v.Class)}</summary>${recordLine(v.ID,v.Location,v.Parent)+recordLine('Драйвер',[v.Provider,v.Driver].filter(Boolean).join(' '),v.Signer)+recordLine('Состояние',[v.Status,v.Problem].filter(x=>x!=null&&x!=='').join(' · '),'DMA Remapping · '+(v.Remapping||'нет данных'))}</details>`))
 const sourceLabel={checked:'Проверено',empty:'Пусто',partial:'Частично',unavailable:'Недоступно',na:'Неприменимо'}
 function sources(){
  const items=r.Sources||[],open=items.filter(v=>['partial','unavailable'].includes(v.State))
@@ -172,7 +200,7 @@ function sources(){
  return (nav?coverageBar(items):'')+nav+(nav&&scope==='ok'?'':section('Ограничения',rows(issues(),v=>recordLine(v.Name,v.Reason,v.Action))))+section('Источники · '+ratio(),rows(data,v=>`<div class="sourceRow"><div><b>${esc(v.Name)}</b><p>${esc(v.Detail)}</p></div>${tag(sourceLabel[v.State],v.State==='na'?'muted':v.OK?'green':'orange')}</div>`))
 }
 const marks=(predicate)=>section('Находки',order().filter(i=>predicate(ev()[i])&&match(ev()[i])).map(i=>entry(ev()[i],i)).join(''))
-const runs=()=>section('Сеансы игры',rows(r.Runs||[],v=>btn('gameRun:'+(r.Runs||[]).indexOf(v),`<span>${esc(v.Game)} · ${time(v.Start)} <small>${esc(v.Source)} · ${v.Record?'загрузок '+v.Loads+' · ':''}${v.End?time(v.End):'выход не установлен'}</small></span>`,'item')))
+const runs=()=>section('Сеансы игры',rows(r.Runs||[],v=>btn('gameRun:'+(r.Runs||[]).indexOf(v),`<span>${esc(v.Game)} · ${time(v.Start)} <small>${esc(v.Source)} · ${Number.isInteger(v.Loads)?'загрузок '+v.Loads+' · ':''}${v.End?time(v.End):'выход не установлен'}</small></span>`,'item')))
 function queue(ids){
  const marked=files[idx].marks,seen=ids.filter(i=>marked.has(i)).length
  const left=ids.length-seen
@@ -196,7 +224,13 @@ function liveLog(){
 }
 function paint(){
  if(screen!=='desk')return
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.a==='page:'+page&&!term))
+ const before=motion.capture()
+ document.querySelectorAll('nav button').forEach(b=>{
+  const active=b.classList.toggle('on',b.dataset.a==='page:'+page&&!term)
+  if(active)b.setAttribute('aria-current','page')
+  else b.removeAttribute('aria-current')
+ })
+ const nextPage=term?'search':page
  let x=''
  if(term)x=registryView(true)+marks(()=>true)+modules()+programs()+devices()+runs()+sources()
  else switch(page){
@@ -211,12 +245,15 @@ function paint(){
  case 'list':x=sources();break
  case 'history':x=historyView()
  }
- $('#desk').innerHTML=`<div class="stack"><div class="row"><h2>${term?'Результаты поиска':nav.find(v=>v[0]===page)[1]}</h2><small>${admin?'Данные игрока · без аттестации':'Текущий отчёт'} · ${utc?'UTC':'местное время'}</small></div>${x}</div>`
+ if(before.page&&before.page!==nextPage)motion.outgoing($('#desk h2'),false)
+ else if(page==='find'&&!term&&before.selected&&(before.selected!=='item:'+sel||before.tab!=='tab:'+tab))motion.outgoing($('.split .panel h2'),true)
+ $('#desk').innerHTML=`<div class="stack"><div class="row"><h2>${term?'Результаты поиска':nav.find(v=>v[0]===page)[1]}</h2><small>${admin?'Отчёт игрока · подлинность не проверена':'Текущий отчёт'} · ${utc?'UTC':'местное время'}</small></div>${x}</div>`
+ motion.present(before,nextPage)
 }
 function settings(){
- pop('Параметры',`<label><input id="lite" type="checkbox" ${document.body.classList.contains('lite')?'checked':''}> Упростить эффекты стекла</label><label><input id="motion" type="checkbox" ${document.body.classList.contains('reduce')?'checked':''}> Сократить анимации</label><label><input id="clock" type="checkbox" ${utc?'checked':''}> Время UTC</label><p>Nova Sentinel ${esc(st.Build)} · данные в памяти до закрытия сеанса.</p>${admin?'<p>Заметки видны только в этом окне.</p><div class="actions">'+btn('reset','Очистить историю')+'</div>':`<details><summary>Подписанный каталог · v${st.Version}</summary><p>Игра · ${st.Games}   Файлы · ${st.Files}</p><label><input type="file" id="packet"></label><input id="key" placeholder="SHA-256 ключа от администратора"><br><br>${btn('install','Проверить и применить')}</details>`}`)
+ pop('Настройки',`<label><input id="lite" type="checkbox" ${document.body.classList.contains('lite')?'checked':''}> Упростить оформление</label><label><input id="motion" type="checkbox" ${document.body.classList.contains('reduce')?'checked':''}> Сократить анимации</label><label><input id="clock" type="checkbox" ${utc?'checked':''}> Время UTC</label><p>Nova Sentinel ${esc(st.Build)} · данные в памяти до закрытия сеанса.</p>${admin?'<p>Заметки видны только в этом окне.</p><div class="actions">'+btn('reset','Очистить историю')+'</div>':`<details><summary>Подписанный каталог · v${st.Version}</summary><p>Игра · ${st.Games}   Файлы · ${st.Files}</p><label><input type="file" id="packet"></label><input id="key" placeholder="SHA-256 ключа от администратора"><br><br>${btn('install','Проверить и применить')}</details>`}`)
 }
-async function clip(s){try{await navigator.clipboard.writeText(s);warn('Скопировано')}catch{pop('Скопируйте текст вручную','<textarea rows="7">'+esc(s)+'</textarea>');$('textarea').select()}}
+async function clip(s){try{const origin=document.activeElement;await navigator.clipboard.writeText(s);motion.copied(origin);warn('Скопировано')}catch{pop('Скопируйте текст вручную','<textarea rows="7">'+esc(s)+'</textarea>');$('textarea').select()}}
 async function act(a){
  const [k,v]=a.split(':'),i=+v
  if(studioAct(k,i))return
@@ -232,10 +269,10 @@ async function act(a){
  if(k==='cancel'){dlg.close();await api('cancel');return}
  if(k==='save'||k==='compact')return save(r,r.ID,k==='compact')
  if(k==='sources')return desk('list')
- if(k==='openFindings'){desk('find');kind=reviews().length?'review':'all';return paint()}
+ if(k==='openFindings')return desk('find',{kind:reviews().length?'review':'all'})
  if(k==='details'){pop('Данные отчёта',`<p>Полный JSON перед сохранением</p><textarea readonly rows="12"></textarea><div class="actions">${btn('inspect','Открыть по разделам')}</div>`);$('textarea').value=JSON.stringify(r,null,2);return}
  if(k==='inspect'){dlg.close();return desk('home')}
- if(k==='history'){if(files.length)return show(0),go('history');return warn('Отчётов пока нет')}
+ if(k==='history'){if(files.length)return show(0,'history');return warn('Отчётов пока нет')}
  if(k==='show')return show(i)
  if(k==='forget')return pop('Закрыть отчёт?','<p>Будут удалены локальные отметки и заметки к этому отчёту.</p><div class="actions">'+btn('discard:'+i,'Закрыть отчёт','primary')+btn('close','Отмена')+'</div>')
  if(k==='discard'){dlg.close();files.splice(i,1);if(!files.length){r=null;return home()}return show(i===idx?0:idx-(i<idx?1:0))}
@@ -244,7 +281,7 @@ async function act(a){
  if(k==='reset'){files=[];r=null;dlg.close();return home()}
  if(k==='copy')return clip((admin?'Данные игрока без аттестации\n':'')+(r.Summary||[]).join('\n'))
  if(k==='hash')return clip(ev()[sel].Fact.match(/\b[a-fA-F0-9]{64}\b/)[0])
- if(k==='item'){if(page!=='find'||term)go('find');sel=i;tab=0}
+ if(k==='item'){if(page!=='find'||term)return go('find',{sel:i});sel=i;tab=0}
  if(k==='tab')tab=i
  if(k==='filter'){kind=v;tab=0;sel=undefined;paint();return}
  if(k==='scope')scope=v
@@ -253,7 +290,7 @@ async function act(a){
  const target=ids.slice(n+1).concat(ids.slice(0,n)).find(j=>!files[idx].marks.has(j))
  if(target!=null){sel=target;tab=0;paint();$('.item.on')?.scrollIntoView({block:'nearest'});return}
  }
- if(k==='review'||k==='info'){go('find');kind=k}
+ if(k==='review'||k==='info')return go('find',{kind:k})
  if(k==='mark'){let m=files[idx].marks;m.has(sel)?m.delete(sel):m.add(sel)}
  if(k==='note'){pop('Заметка','<p>В памяти до закрытия отчёта.</p><textarea rows="5" maxlength="1600"></textarea><div class="actions">'+btn('store','Сохранить','primary')+'</div>');$('textarea').value=files[idx].notes.get(sel)||'';return}
  if(k==='store'){let n=files[idx].notes,t=$('textarea').value.trim();if(t)n.set(sel,t);else n.delete(sel);dlg.close()}
@@ -266,7 +303,8 @@ async function act(a){
  const list=$('.split>div:first-child');if(list)list.scrollTop=save.scroll;return
  }
  if(k==='gameRun'||k==='session'){
- const n=k==='gameRun'?r.Runs[i].Record:i;go('time');if(n)run=String(n);else if(k==='gameRun')focus={session:i}
+ const n=k==='gameRun'?r.Runs[i].Record:i
+ return go('time',n?{run:String(n)}:{focus:{session:i}})
  }
  if(k==='utc')utc=!utc
  if(k==='more'){
@@ -283,12 +321,21 @@ async function act(a){
  const list=$('.split>div:first-child'),scroll=list?.scrollTop||0;paint()
  if($('.split>div:first-child'))$('.split>div:first-child').scrollTop=scroll
 }
-document.addEventListener('click',e=>{let b=e.target.closest('button[data-a]');if(!b||b.disabled)return;b.disabled=true;act(b.dataset.a).catch(e=>warn(e.message)).finally(()=>b.disabled=false)})
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button[data-a]')
+ if(!b||b.disabled||b.hasAttribute('aria-busy'))return
+ // Only pending I/O should lock a control. Navigation always uses the latest click.
+ const busy=['start','install','cancel','save','compact','copy','hash'].includes(b.dataset.a)
+ if(busy)b.setAttribute('aria-busy','true')
+ try{await act(b.dataset.a)}
+ catch(error){warn(error.message)}
+ finally{if(busy)b.removeAttribute('aria-busy')}
+})
 document.addEventListener('change',e=>{
  const t=e.target
  if(t.id==='open'){if(admin)load(t.files[0]).catch(e=>warn(e.message));t.value=''}
  if(t.id==='lite')document.body.classList.toggle('lite',t.checked)
- if(t.id==='motion')document.body.classList.toggle('reduce',t.checked)
+ if(t.id==='motion'){document.body.classList.toggle('reduce',t.checked);motion.sync()}
  if(t.id==='clock'){utc=t.checked;paint()}
  if(t.id==='run'){timeZoom=timeCenter=0;limit=80;run=t.value;tab=0;paint()}
 })
@@ -299,11 +346,16 @@ document.addEventListener('keydown',e=>{
  if(e.ctrlKey&&e.code==='KeyO'&&admin){e.preventDefault();$('#open').click()}
  if(screen!=='desk')return
  if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();$('#search').focus();$('#search').select()}
- if(e.key==='Escape'&&page==='dll'&&!term&&dllQuery){e.preventDefault();dllQuery='';paint();$('#dllQuery')?.focus();return}
+ if(e.key==='Escape'&&e.target.id==='dllQuery'&&page==='dll'&&!term&&dllQuery){e.preventDefault();dllQuery='';paint();$('#dllQuery')?.focus();return}
  if(e.key==='Escape'){term='';$('#search').value='';paint()}
  if(page==='find'&&!term&&e.target.tagName!=='INPUT'&&e.target.tagName!=='SELECT'&&['ArrowUp','ArrowDown'].includes(e.key)){
  const a=filterIDs(),n=a[a.indexOf(sel)+(e.key==='ArrowDown'?1:-1)]
- if(n!=null){e.preventDefault();sel=n;paint();$('.item.on')?.scrollIntoView({block:'nearest'})}
+ if(n!=null){
+   e.preventDefault();sel=n;paint()
+   const row=$('.split .item.on')
+   row?.focus({preventScroll:true})
+   row?.scrollIntoView({block:'nearest'})
+  }
  }
 })
 document.addEventListener('dragover',e=>{
@@ -318,7 +370,7 @@ document.addEventListener('drop',e=>{
  if(incoming.length!==1||!incoming[0].name.toLowerCase().endsWith('.json'))return warn('Перетащите один JSON-отчёт.')
  load(incoming[0]).catch(e=>warn(e.message))
 })
-document.addEventListener('visibilitychange',()=>document.body.classList.toggle('paused',document.hidden))
+document.addEventListener('visibilitychange',()=>{document.body.classList.toggle('paused',document.hidden);motion.sync()})
 api('state').then(s=>{st=s;admin=s.Role==='admin';if(admin)document.title+=' Admin';if(s.Running)scan();else if(s.Result)result(s.Result);else home()
  setInterval(()=>api('ping').catch(()=>warn('Локальный сеанс недоступен. Перезапустите приложение.')),15000)
-}).catch(e=>{main.textContent='Не удалось подключиться к локальному процессу. Запустите EXE повторно. '+e.message})
+}).catch(e=>{main.removeAttribute('aria-busy');main.textContent='Не удалось подключиться к локальному процессу. Запустите EXE повторно. '+e.message})
