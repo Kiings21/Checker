@@ -159,6 +159,7 @@ func (s *Scan) localLinks() {
 			s.retain(v.path, "launch", v.source, v.at)
 		}
 	}
+	s.addAssistHistory()
 	if t.cut {
 		s.availability("Локальная сверка", "Превышен лимит метаданных. Неоднозначные связи не оценивались.", partial)
 		return
@@ -204,7 +205,9 @@ func (s *Scan) localLinks() {
 			continue
 		}
 		if strings.HasSuffix(k, ".exe") {
-			s.launchResidue(k, rows)
+			if !s.regHandled[k] {
+				s.launchResidue(k, rows)
+			}
 			continue
 		}
 		if total >= 128 {

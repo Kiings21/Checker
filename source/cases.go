@@ -191,6 +191,7 @@ func (s *Scan) investigations() {
 	if s.req.Deep {
 		s.preGameRemovals(ev, list)
 		if s.deepGame() {
+			s.regContacts = contacts
 			s.reviewContacts(contacts)
 			s.linkCleanup(contacts, ev)
 		}

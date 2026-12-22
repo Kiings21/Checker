@@ -34,3 +34,25 @@ Security 4688 и 4689 запрашиваются отдельно, до 6000 з�
 - [Microsoft Learn, USN_RECORD_V3](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/ns-ntifs-usn_record_v3)
 - [Microsoft Learn, READ_USN_JOURNAL_DATA_V1](https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/ns-ntifs-read_usn_journal_data_v1)
 - [Artefacts.help, журнал PCA](https://artefacts.help/windows_pca.html)
+
+## Состав реестра в 1.1.1
+
+В начале и в конце игровой проверки читаются имена значений в PCA Store, UserAssist\Count и MUICache текущего профиля. У UserAssist снимается ROT13, у MUICache выбираются имена с суффиксом `.FriendlyAppName`. Для сравнения подходят абсолютные пути EXE с буквой диска. Данные значений в сравнении множеств не используются. Чтение имён заканчивается при превышении 20 000 значений на семейство или 100 подразделов UserAssist.
+
+В каждом снимке для отдельного ключа дважды сверяются имена и проверяются метаданные до и после чтения. Порядок перечисления не важен. Раздел, который не удалось стабильно прочитать, исключается из сравнения. Проверка не создаёт атомарный снимок всего реестра. Две одинаковые выборки не исключают изменений между ними. Время последней записи ключа используется только для проверки стабильности. Из него нельзя получить время удаления отдельного параметра.
+
+`Registry.Changes` хранит имя хранилища, границы наблюдения, размеры двух множеств и количество появившихся и исчезнувших путей. Полные списки остаются в памяти сборщика. В 1.1.1 при импорте проверяются границы снимков внутри проверки с учётом секундной точности времени завершения отчёта. Все строки одной пары снимков должны иметь общие границы. Проверяется баланс `Before - Missing = After - Added`, лимиты, уникальность разделов и порядок времён. Отсутствие поля допустимо для прежних отчётов. С предыдущей проверкой сравниваются только доступные агрегаты.
+
+### История до запуска чекера
+
+Если в журнале уже есть запись Sysmon 12, сборщик проверяет тип DeleteValue и границы ключа своего профиля. Путь к программе из названия удалённого параметра сравнивается с образом процесса внутри проекции PowerShell. Поддерживаются полный путь в PCA, имя параметра FriendlyAppName и абсолютный путь после декодирования UserAssist. В итоговый отчёт не переносятся исходная цель события, SID или полная строка пути. Sysmon 8 и 12 принадлежат одному классу. Для ручного разбора требуется отдельное подтверждение удаления файла. Установка Sysmon, включение аудита и изменение настроек журналирования не выполняются.
+
+Без Sysmon для правила `activity-residue` можно использовать датированную запись UserAssist формата 72 байта. Параметр с известным GUID папки сопоставляется через локальное расположение этой папки у текущей учётной записи. Список ограничен профилем, Downloads, Desktop, Documents, LocalAppData, LocalAppDataLow, RoamingAppData и UserProgramFiles. Используется KF_FLAG_DONT_VERIFY. Сетевые пути и неизвестные GUID отбрасываются. Полученный путь применяется только для сравнения с уже собранными метаданными удаления. В прошлом папка могла находиться в другом месте. Отметка остаётся сведением. Если для этого объекта уже есть отметка Security или PCA, новое совпадение не добавляет второй голос.
+
+### Справочные материалы для 1.1.1
+
+- [Microsoft, перечисление значений](https://learn.microsoft.com/en-us/windows/win32/api/winreg/nf-winreg-regenumvaluew) и [метаданные ключа](https://learn.microsoft.com/en-us/windows/win32/api/winreg/nf-winreg-regqueryinfokeyw)
+- [Sysmon, описание событий](https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon) и [ограничения Security 4657](https://learn.microsoft.com/en-us/windows/security/threat-protection/auditing/event-4657)
+- [libyal, структура UserAssist](https://github.com/libyal/winreg-kb/blob/main/docs/sources/explorer-keys/User-assist.md) и [разбор NVISO](https://blog.nviso.eu/2019/10/28/nessus-userassist-plugin/)
+- [SHGetKnownFolderPath](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shgetknownfolderpath) и [флаги известных папок](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/ne-shlobj_core-known_folder_flag)
+- [UserAssist](https://artefacts.help/windows_registry_userassist.html), [MUICache](https://artefacts.help/windows_registry_muicache.html) и [BAM/DAM](https://artefacts.help/windows_registry_bam_dam.html)

@@ -89,6 +89,10 @@ function Get-WinEvent {param($FilterHashtable,$MaxEvents)
  'DeleteValue|HKLM\SYSTEM\CurrentControlSet\Services\dam\UserSettings\S-1-5-21-99\private',
  'DeleteKey|HKU\S-1-5-21-99\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store',
  'DeleteValue|HKU\S-1-5-21-99\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Compatibility Assistant\Store\C:\Lab.exe',
+ 'DeleteValue|HKU\S-1-5-21-99\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist\{01234567-abcd-efab-1234-000000000000}\Count\P:\Yno.rkr',
+ 'DeleteValue|HKU\S-1-5-21-99_Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache\C:\Lab.exe.FriendlyAppName',
+ 'DeleteValue|HKU\S-1-5-21-99\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist\{01234567-abcd-efab-1234-000000000000}\Count\P:\bgure\Yno.rkr',
+ 'DeleteValue|HKU\S-1-5-21-99_Classes\Local Settings\Software\Microsoft\Windows\Shell\MuiCache\C:\other\Lab.exe.FriendlyAppName',
  'CreateKey|HKU\S-1-5-21-99\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist',
  'DeleteKey|HKU\S-1-5-21-999\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist',
  'DeleteKey|HKU\S-1-5-21-99\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssistOther',
@@ -107,9 +111,10 @@ function Get-WinEvent {param($FilterHashtable,$MaxEvents)
 $env:NOVA_SOURCE='S-1-5-21-99'
 $raw=(& "$PSScriptRoot/../source/collectors/registry.ps1")
 $a=$raw|ConvertFrom-Json
-if($a.Events.Count -ne 7 -or $a.Skipped -ne 0 -or $a.Read -ne 12 -or $raw -match 'private|secret|S-1-5-|TargetObject'){throw 'registry privacy or projection'}
+if($a.Events.Count -ne 11 -or $a.Skipped -ne 0 -or $a.Read -ne 16 -or $raw -match 'private|secret|S-1-5-|TargetObject|Yno|FriendlyAppName'){throw 'registry privacy or projection'}
 if(!$a.Events[6].OwnPCA -or @($a.Events|Where-Object {$_.OwnPCA}).Count -ne 1){throw 'own PCA projection'}
-if(($a.Events.Store -join ',') -ne 'UserAssist,MUICache,MUICache,BAM,DAM,PCA,PCA' -or @($a.Events|Where-Object {$_.Root}).Count -ne 2){throw 'registry families'}
+if(($a.Events.Store -join ',') -ne 'UserAssist,MUICache,MUICache,BAM,DAM,PCA,PCA,UserAssist,MUICache,UserAssist,MUICache' -or @($a.Events|Where-Object {$_.Root}).Count -ne 2){throw 'registry families'}
+if(!$a.Events[7].OwnEntry -or !$a.Events[8].OwnEntry -or @($a.Events|Where-Object {$_.OwnEntry}).Count -ne 2){throw 'expected only exact own-image entries in UserAssist and MUICache'}
 'PASS Sysmon 12 projection, SID isolation, exact key boundaries, no exported value names or data'
 function Get-WinEvent {param($FilterHashtable,$MaxEvents)
  Write-Error -ErrorId NoMatchingEventsFound -Message "fixture" -ErrorAction Stop

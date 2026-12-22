@@ -25,6 +25,11 @@ func evaluate(e *Evidence, cancel bool) {
 	}
 	var required []string
 	switch e.Rule {
+	case "thread-registry-removal":
+		if !removalProof(e) {
+			return
+		}
+		required = []string{"evtx/thread", e.Facts[1].Class + "/" + e.Facts[1].Axis, e.Facts[2].Class + "/delete"}
 	case "catalog-frame":
 		if !validFrameProof(e.Facts) {
 			return
@@ -166,7 +171,11 @@ func (r *Report) recount() {
 	}
 }
 func sysFact(v Event, axis, object string) observation {
-	return obs(sysref(v), "evtx", axis, basename(object), v.When)
+	f := obs(sysref(v), "evtx", axis, basename(object), v.When)
+	if axis == "load" && v.ID == 7 && object == v.Module && validHash(v.Hash) {
+		f.SHA256 = v.Hash
+	}
+	return f
 }
 
 func (s *Scan) correlateCrash(game string, when time.Time, modules []string) {

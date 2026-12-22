@@ -14,6 +14,7 @@ import (
 // regItem is one remembered launchRecord, installation or file name read from the
 // registry. Nothing here proves that a program was used in the game.
 type regItem struct {
+	AssistLayout                bool // Validated modern UserAssist length for a historical join.
 	Source, Path, Name, Company string
 	When                        time.Time
 	Count                       int
@@ -36,6 +37,17 @@ type regStats struct {
 	InstallAge                                             time.Duration
 }
 
+// https://github.com/libyal/winreg-kb/blob/main/docs/sources/explorer-keys/User-assist.md
+// Preserve the legacy projection while allowing only the documented
+// full layout to support a new historical join.
+func (it *regItem) assistData(b []byte) {
+	if len(b) < 68 {
+		return
+	}
+	it.Count = int(binary.LittleEndian.Uint32(b[4:]))
+	it.When = fileTime(b[60:68])
+	it.AssistLayout = len(b) == 72
+}
 func rot13(s string) string {
 	b := []byte(s)
 	for i, c := range b {

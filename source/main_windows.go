@@ -70,6 +70,9 @@ func launch() error {
 }
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--self-test" {
+		if !analystOnly && role != "admin" && !registrySelfTest() {
+			os.Exit(4)
+		}
 		os.Exit(selfTest())
 	}
 	if !analystOnly && role != "admin" && len(os.Args) == 3 && os.Args[1] == "--archive-read" {

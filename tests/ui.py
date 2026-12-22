@@ -47,18 +47,58 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     click('next');assert 'lab.dll' in p.locator('.split .panel').inner_text();click('page:list');click('scope:miss');click('scope:ok');click('scope:all')
     click('page:find');click('filter:all')
     if p.locator('[data-a="next"]').count():click('next')
+    click('page:dll');p.wait_for_selector('#atlas');fits();shot('nova-dll')
+    assert p.locator('.dllrow').count()==3
+    p.fill('#dllQuery','lab');assert p.locator('.dllrow').count()==2
+    click('dllFilter:1');assert p.locator('.dllrow').count()==1
+    click('node:3');assert 'Загрузка игрового модуля' in p.inner_text('.inspector')
+    click('zoom:1');assert '125%' in p.inner_text('[data-a="zoom:0"]')
+    click('zoom:1')
+    box=p.locator('#viewport').bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+12
+    before=p.locator('#viewport').evaluate('e=>e.scrollLeft')
+    p.mouse.move(x,y);p.mouse.down();p.mouse.move(x-40,y,steps=4);p.mouse.up()
+    assert p.locator('#viewport').evaluate('e=>e.scrollLeft')>before
+    click('zoom:0');click('node:2');click('node:1');click('node:0')
+    p.fill('#dllQuery','<img>');assert p.locator('.dllrow').count()==0
+    p.press('#dllQuery','Escape');assert p.locator('.dllrow').count()==1
+    click('page:trash');assert 'Исчезло 1' in p.inner_text('#desk')
+    p.locator('#desk summary').first.click()
+    assert 'До проверки · нет данных' in p.inner_text('#desk') and 'После · 45' in p.inner_text('#desk')
+    assert 'После · нет данных' in p.inner_text('#desk')
+    p.fill('#search','pca')
+    p.wait_for_selector('#desk details[open]');assert 'После · 45' in p.inner_text('#desk')
+    click('scopeGaps');assert p.locator('[data-a="scope:miss"]').evaluate("e=>e.classList.contains('on')")
+    click('page:trash');shot('nova-registry')
+    click('page:time');click('pin:0');click('window:1');assert 'Центр окна' in p.inner_text('#desk')
+    click('window:0')
     click('page:shield');click('gameRun:0')
     p.emulate_media(reduced_motion='reduce')
     assert p.locator('#desk').evaluate("e=>getComputedStyle(e).animationName")=='none'
     p.emulate_media(reduced_motion='no-preference')
     p.evaluate('''async content=>{const dt=new DataTransfer();dt.items.add(new File([content],"report.json",{type:"application/json"}));document.dispatchEvent(new DragEvent("drop",{dataTransfer:dt}))}''',open(tmp+'/report.json').read())
     p.wait_for_selector('.banner');click('review');assert 'заметка' in p.inner_text('#desk')
-    for key in ['home','find','time','apps','trash','shield','chip','list','history']:
+    for key in ['home','find','dll','time','apps','trash','shield','chip','list','history']:
      click('page:'+key);fits()
     click('page:find')
     for w,h in [(390,844),(1440,900),(1920,1080),(2560,1440),(900,720),(1366,768)]:
      p.set_viewport_size(dict(width=w,height=h));fits()
+     click('page:dll');fits();click('page:trash');fits();click('page:find')
     p.fill('#search','lab');p.wait_for_timeout(230);assert 'lab.dll' in p.inner_text('#desk')
+    click('page:find');click('filter:reg')
+    click('settings');p.check('#lite');p.check('#motion');click('close')
+    assert p.locator('body.lite.reduce').count()==1
+    previous=json.load(open(tmp+'/report.json'));previous['ID']='1111111111111111'
+    previous['Build']='1.1.0'
+    p.set_input_files('#open',dict(name='compatible.json',mimeType='application/json',buffer=json.dumps(previous).encode()))
+    p.wait_for_selector('.banner');click('page:trash');assert 'Исчезло 1' in p.inner_text('#desk')
+    previous['Build']='1.0.0';previous['ID']='2222222222222222'
+    previous['Registry'].pop('Changes',None);previous['Modules']=[]
+    p.set_input_files('#open',dict(name='legacy.json',mimeType='application/json',buffer=json.dumps(previous).encode()))
+    p.wait_for_selector('.banner');click('page:history');click('diff:1')
+    assert 'нет сравнения реестра' in p.inner_text('dialog')
+    click('close');click('page:trash');assert 'Нет сопоставимых' in p.inner_text('#desk')
+    click('page:dll');assert 'В отчёте нет снимков' in p.inner_text('#desk')
     p.set_input_files('#open',dict(name='bad.json',mimeType='application/json',buffer=b'{"ID":"x","ID":"x"}'));p.wait_for_selector('#toast')
    assert not errors,errors
    print('PASS',admin)

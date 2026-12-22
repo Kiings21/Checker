@@ -74,3 +74,19 @@ func (s *Scan) missingRuns(pf map[string]time.Time, missing map[string]bool) {
 		n++
 	}
 }
+
+// A second deletion may be in the unread tail. Commit a volume only
+// once its complete listing and all relevant metadata have been checked.
+type binObservation struct {
+	target string
+	at     time.Time
+}
+
+func (s *Scan) acceptBinVolume(rows []binObservation, complete bool) {
+	if !complete {
+		return
+	}
+	for _, item := range rows {
+		s.retain(item.target, "bin", "Корзина · $I и наличие $R", item.at)
+	}
+}

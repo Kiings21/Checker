@@ -170,7 +170,7 @@ func (s *Scan) launchResidue(k string, rows []witness) {
 	t := deletion.at
 	var activity witness
 	for _, x := range rows {
-		if x.kind != "launch" || t.Before(x.at) || t.Sub(x.at) > 10*time.Minute {
+		if (x.kind != "launch" && x.kind != "assist") || t.Before(x.at) || t.Sub(x.at) > 10*time.Minute {
 			continue
 		}
 		if !activity.at.IsZero() && activity.at.Sub(x.at).Abs() > 3*time.Second {
@@ -207,5 +207,12 @@ func (s *Scan) launchResidue(k string, rows []witness) {
 		f.Class = "security"
 		f.Attribution = "account"
 	}
-	s.add(Evidence{Time: stamp(t), Tag: "cleanup", Rule: "activity-residue", Facts: []observation{f, factOf(deletion, name)}, Source: activity.source + " + " + deletion.source, Title: "После отметки запуска удалён файл по тому же пути", Fact: name + " · " + note, Alternative: "Возможны установщик, автообновление, очистка или карантин. Тождество содержимого и пользовательское намерение неизвестны."})
+	title := "После отметки запуска удалён файл по тому же пути"
+	if activity.kind == "assist" {
+		f.Class = "registry"
+		f.Attribution = "account"
+		title = "Отметка UserAssist и последующее удаление по тому же пути"
+		note += " Метка оболочки текущего профиля. При подстановке GUID использовано текущее расположение папки."
+	}
+	s.add(Evidence{Time: stamp(t), Tag: "cleanup", Rule: "activity-residue", Facts: []observation{f, factOf(deletion, name)}, Source: activity.source + " + " + deletion.source, Title: title, Fact: name + " · " + note, Alternative: "Возможны установщик, автообновление, очистка или карантин. Тождество содержимого и пользовательское намерение неизвестны."})
 }

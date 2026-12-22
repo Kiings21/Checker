@@ -61,6 +61,7 @@ func (s *Scan) shellFolder(root string, bin bool) {
 	items, e := dir.ReadDir(3001)
 	full := (e == nil || e == io.EOF) && len(items) <= 3000
 	n, pairs := 0, 0
+	var pending []binObservation
 	for _, item := range items[:min(len(items), 3000)] {
 		if s.ctx.Err() != nil {
 			return
@@ -109,7 +110,7 @@ func (s *Scan) shellFolder(root string, bin bool) {
 		if e == nil && st.Mode().IsRegular() {
 			pairs++
 			if !offlineOrLink(st) && strings.EqualFold(filepath.Ext(name), filepath.Ext(target)) {
-				s.retain(target, "bin", "Корзина · $I и наличие $R", t)
+				pending = append(pending, binObservation{target, t})
 			} else {
 				full = false
 			}
@@ -128,5 +129,6 @@ func (s *Scan) shellFolder(root string, bin bool) {
 	if !full {
 		msg += " · лимит, ошибка доступа или формата"
 	}
+	s.acceptBinVolume(pending, full)
 	s.counted(source, msg, n, full)
 }

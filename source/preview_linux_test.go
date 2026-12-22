@@ -55,8 +55,10 @@ func TestUIHarness(t *testing.T) {
 			l.finalize(s)
 			s.source("Тестовый сеанс", "", true)
 			if s.deepGame() {
-				s.beginRegistry(RegistryFrame{At: stamp(time.Now().Add(-30 * time.Second)), Counts: map[string]int{"MUICache": 50, "PCA": 45, "UserAssist": 80}})
+				s.beginRegistry(RegistryFrame{At: s.r.Start, Counts: map[string]int{"MUICache": 50, "UserAssist": 80}})
 				s.acceptRegEvents(registryLog{Read: 4, Events: []regRemoval{{Action: "DeleteValue", Store: "MUICache", When: now(), Record: 5}}})
+				s.r.Modules = []Module{{Name: "lab.dll", Hash: h, First: now(), Last: now(), Samples: 2, Signature: "NotSigned"}, {Name: "overlay.dll", Signature: "Valid", Samples: 2, First: now(), Last: now()}, {Name: "lab.dll", Hash: fmt.Sprintf("%064x", 2), Samples: 1, First: now(), Last: now()}}
+				s.r.Registry.Changes = []regDiff{{Store: "MUICache", From: s.r.Registry.Start.At, To: time.Now().UTC().Format(time.RFC3339Nano), Before: 45, After: 45, Missing: 1, Added: 1}}
 				s.endRegistry(RegistryFrame{At: now(), Counts: map[string]int{"MUICache": 49, "PCA": 45}})
 			}
 			s.targetEvents = []Event{{ID: 1, Record: 1, When: stamp(time.Now().Add(-5 * time.Minute)), Image: "lab.exe"}, {ID: 1, Record: 2, When: stamp(time.Now().Add(-time.Minute)), Image: "GTA5.exe", Guid: "T"}, {ID: 7, Record: 3, When: now(), Guid: "T", Image: "GTA5.exe", Module: "lab.dll", Hash: h}}

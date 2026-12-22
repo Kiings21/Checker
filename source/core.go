@@ -93,8 +93,14 @@ type Report struct {
 	Log                                                   []string
 }
 type Scan struct {
-	trails  localTrail
-	windows []gameWindow
+	assist      []launchRecord
+	regHandled  map[string]bool
+	regTraceCut bool
+	regContacts []gameContact
+	beforeIndex regIndex
+	lost        map[string][]regDiff
+	trails      localTrail
+	windows     []gameWindow
 
 	incompleteFrame      map[string]bool
 	driverLog            *Trace

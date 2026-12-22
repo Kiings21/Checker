@@ -247,6 +247,9 @@ func (a *App) start(q Request) error {
 			s.liveOrigins()
 			s.collect("Сверка файлов", s.reconcileArtifacts)
 			s.collect("Связи программ", s.investigations)
+			if s.deepGame() {
+				s.collect("Сопоставление записей реестра", func() { s.linkEntryLoss(s.regContacts) })
+			}
 			s.collect("История запусков", s.fallbackRuns)
 			s.collect("Локальная сверка", s.localLinks)
 			if s.deepGame() {
@@ -276,7 +279,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		typ, ok := map[string]string{"/": "text/html", "/ui.css": "text/css", "/ui.js": "text/javascript", "/nova.svg": "image/svg+xml", "/inter.ttf": "font/ttf", "/bold.ttf": "font/ttf"}[r.URL.Path]
+		typ, ok := map[string]string{"/": "text/html", "/ui.css": "text/css", "/studio.js": "text/javascript", "/studio.css": "text/css", "/orbit.webp": "image/webp", "/ui.js": "text/javascript", "/nova.svg": "image/svg+xml", "/inter.ttf": "font/ttf", "/bold.ttf": "font/ttf"}[r.URL.Path]
 		if !ok {
 			http.NotFound(w, r)
 			return

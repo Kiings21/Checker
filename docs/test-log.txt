@@ -1,8 +1,8 @@
 go version go1.27.5 linux/amd64
 === RUN   TestHistory
---- PASS: TestHistory (0.04s)
+--- PASS: TestHistory (0.38s)
 === RUN   TestMissingHistory
---- PASS: TestMissingHistory (0.00s)
+--- PASS: TestMissingHistory (0.03s)
 === RUN   TestSignedFrameRoundTrip
 === RUN   TestSignedFrameRoundTrip/valid
 === RUN   TestSignedFrameRoundTrip/no-publisher
@@ -20,27 +20,27 @@ go version go1.27.5 linux/amd64
 === RUN   TestSignedFrameRoundTrip/edited-game
 === RUN   TestSignedFrameRoundTrip/invalid-mode
 === RUN   TestSignedFrameRoundTrip/old
---- PASS: TestSignedFrameRoundTrip (0.10s)
-    --- PASS: TestSignedFrameRoundTrip/valid (0.01s)
-    --- PASS: TestSignedFrameRoundTrip/no-publisher (0.00s)
-    --- PASS: TestSignedFrameRoundTrip/expired (0.01s)
+--- PASS: TestSignedFrameRoundTrip (0.38s)
+    --- PASS: TestSignedFrameRoundTrip/valid (0.06s)
+    --- PASS: TestSignedFrameRoundTrip/no-publisher (0.03s)
+    --- PASS: TestSignedFrameRoundTrip/expired (0.03s)
     --- PASS: TestSignedFrameRoundTrip/partial (0.01s)
-    --- PASS: TestSignedFrameRoundTrip/pid (0.00s)
-    --- PASS: TestSignedFrameRoundTrip/one (0.00s)
+    --- PASS: TestSignedFrameRoundTrip/pid (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/one (0.01s)
     --- PASS: TestSignedFrameRoundTrip/other-build (0.01s)
-    --- PASS: TestSignedFrameRoundTrip/unmatched (0.00s)
-    --- PASS: TestSignedFrameRoundTrip/trusted (0.00s)
-    --- PASS: TestSignedFrameRoundTrip/equal-time (0.00s)
-    --- PASS: TestSignedFrameRoundTrip/changed (0.00s)
-    --- PASS: TestSignedFrameRoundTrip/cancel (0.01s)
-    --- PASS: TestSignedFrameRoundTrip/edited-file (0.01s)
-    --- PASS: TestSignedFrameRoundTrip/edited-game (0.01s)
-    --- PASS: TestSignedFrameRoundTrip/invalid-mode (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/unmatched (0.02s)
+    --- PASS: TestSignedFrameRoundTrip/trusted (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/equal-time (0.01s)
+    --- PASS: TestSignedFrameRoundTrip/changed (0.02s)
+    --- PASS: TestSignedFrameRoundTrip/cancel (0.02s)
+    --- PASS: TestSignedFrameRoundTrip/edited-file (0.04s)
+    --- PASS: TestSignedFrameRoundTrip/edited-game (0.02s)
+    --- PASS: TestSignedFrameRoundTrip/invalid-mode (0.02s)
     --- PASS: TestSignedFrameRoundTrip/old (0.01s)
 === RUN   TestPCIBurstAndSharedContainer
---- PASS: TestPCIBurstAndSharedContainer (0.00s)
+--- PASS: TestPCIBurstAndSharedContainer (0.03s)
 === RUN   TestLocalNoDuplicateOrPartial
---- PASS: TestLocalNoDuplicateOrPartial (0.00s)
+--- PASS: TestLocalNoDuplicateOrPartial (0.01s)
 === RUN   TestDecision
 --- PASS: TestDecision (0.00s)
 === RUN   TestPE
@@ -81,30 +81,30 @@ go version go1.27.5 linux/amd64
 === RUN   TestLocalCrashBoundaries/wronggame
 === RUN   TestLocalCrashBoundaries/duplicate
 === RUN   TestLocalCrashBoundaries/clock
---- PASS: TestLocalCrashBoundaries (0.08s)
+--- PASS: TestLocalCrashBoundaries (0.16s)
     --- PASS: TestLocalCrashBoundaries/audit (0.01s)
-    --- PASS: TestLocalCrashBoundaries/recycle (0.01s)
+    --- PASS: TestLocalCrashBoundaries/recycle (0.02s)
     --- PASS: TestLocalCrashBoundaries/alert (0.01s)
     --- PASS: TestLocalCrashBoundaries/both (0.01s)
-    --- PASS: TestLocalCrashBoundaries/ambiguous (0.00s)
-    --- PASS: TestLocalCrashBoundaries/before (0.00s)
-    --- PASS: TestLocalCrashBoundaries/late (0.00s)
-    --- PASS: TestLocalCrashBoundaries/wrong-directory (0.00s)
-    --- PASS: TestLocalCrashBoundaries/trusted (0.00s)
+    --- PASS: TestLocalCrashBoundaries/ambiguous (0.01s)
+    --- PASS: TestLocalCrashBoundaries/before (0.01s)
+    --- PASS: TestLocalCrashBoundaries/late (0.01s)
+    --- PASS: TestLocalCrashBoundaries/wrong-directory (0.01s)
+    --- PASS: TestLocalCrashBoundaries/trusted (0.01s)
     --- PASS: TestLocalCrashBoundaries/two-crashes (0.00s)
     --- PASS: TestLocalCrashBoundaries/cancel (0.01s)
-    --- PASS: TestLocalCrashBoundaries/cut (0.00s)
+    --- PASS: TestLocalCrashBoundaries/cut (0.01s)
     --- PASS: TestLocalCrashBoundaries/missing (0.00s)
-    --- PASS: TestLocalCrashBoundaries/stale (0.00s)
+    --- PASS: TestLocalCrashBoundaries/stale (0.01s)
     --- PASS: TestLocalCrashBoundaries/wronggame (0.00s)
-    --- PASS: TestLocalCrashBoundaries/duplicate (0.01s)
-    --- PASS: TestLocalCrashBoundaries/clock (0.00s)
+    --- PASS: TestLocalCrashBoundaries/duplicate (0.00s)
+    --- PASS: TestLocalCrashBoundaries/clock (0.01s)
 === RUN   TestLocalLiveNeedsDistinctObservations
---- PASS: TestLocalLiveNeedsDistinctObservations (0.01s)
+--- PASS: TestLocalLiveNeedsDistinctObservations (0.02s)
 === RUN   TestSecurityWindowPair
 --- PASS: TestSecurityWindowPair (0.00s)
 === RUN   TestPCAActivityNoAttribution
---- PASS: TestPCAActivityNoAttribution (0.00s)
+--- PASS: TestPCAActivityNoAttribution (0.01s)
 === RUN   TestReportRetainsRCBuild
 --- PASS: TestReportRetainsRCBuild (0.01s)
 === RUN   TestLocalCollectorBounds
@@ -120,16 +120,168 @@ go version go1.27.5 linux/amd64
 === RUN   TestUIHarness
     preview_linux_test.go:17: requires Playwright integration runner
 --- SKIP: TestUIHarness (0.00s)
+=== RUN   TestRegistryNames
+--- PASS: TestRegistryNames (0.00s)
+=== RUN   TestRegistryComposition
+=== RUN   TestRegistryComposition/replacement
+=== RUN   TestRegistryComposition/partial
+=== RUN   TestRegistryComposition/clock
+=== RUN   TestRegistryComposition/empty
+=== RUN   TestRegistryComposition/unchanged
+=== RUN   TestRegistryComposition/dma
+=== RUN   TestRegistryComposition/two-stores
+--- PASS: TestRegistryComposition (0.00s)
+    --- PASS: TestRegistryComposition/replacement (0.00s)
+    --- PASS: TestRegistryComposition/partial (0.00s)
+    --- PASS: TestRegistryComposition/clock (0.00s)
+    --- PASS: TestRegistryComposition/empty (0.00s)
+    --- PASS: TestRegistryComposition/unchanged (0.00s)
+    --- PASS: TestRegistryComposition/dma (0.00s)
+    --- PASS: TestRegistryComposition/two-stores (0.00s)
+=== RUN   TestRegistryProof
+=== RUN   TestRegistryProof/mui
+=== RUN   TestRegistryProof/ua
+=== RUN   TestRegistryProof/audit
+=== RUN   TestRegistryProof/snapshot
+=== RUN   TestRegistryProof/no-file
+=== RUN   TestRegistryProof/foreign
+=== RUN   TestRegistryProof/handle
+=== RUN   TestRegistryProof/duplicate
+=== RUN   TestRegistryProof/trusted
+=== RUN   TestRegistryProof/wrong-path
+=== RUN   TestRegistryProof/wrong-guid
+=== RUN   TestRegistryProof/wrong-order
+=== RUN   TestRegistryProof/cut
+=== RUN   TestRegistryProof/partial
+=== RUN   TestRegistryProof/unknown
+=== RUN   TestRegistryProof/bad-flag
+=== RUN   TestRegistryProof/blank
+=== RUN   TestRegistryProof/blocked
+=== RUN   TestRegistryProof/ambiguous
+=== RUN   TestRegistryProof/late
+=== RUN   TestRegistryProof/old
+=== RUN   TestRegistryProof/before
+=== RUN   TestRegistryProof/cancel
+=== RUN   TestRegistryProof/cleaner
+--- PASS: TestRegistryProof (0.54s)
+    --- PASS: TestRegistryProof/mui (0.02s)
+    --- PASS: TestRegistryProof/ua (0.01s)
+    --- PASS: TestRegistryProof/audit (0.02s)
+    --- PASS: TestRegistryProof/snapshot (0.02s)
+    --- PASS: TestRegistryProof/no-file (0.02s)
+    --- PASS: TestRegistryProof/foreign (0.02s)
+    --- PASS: TestRegistryProof/handle (0.02s)
+    --- PASS: TestRegistryProof/duplicate (0.04s)
+    --- PASS: TestRegistryProof/trusted (0.03s)
+    --- PASS: TestRegistryProof/wrong-path (0.02s)
+    --- PASS: TestRegistryProof/wrong-guid (0.02s)
+    --- PASS: TestRegistryProof/wrong-order (0.03s)
+    --- PASS: TestRegistryProof/cut (0.03s)
+    --- PASS: TestRegistryProof/partial (0.02s)
+    --- PASS: TestRegistryProof/unknown (0.01s)
+    --- PASS: TestRegistryProof/bad-flag (0.01s)
+    --- PASS: TestRegistryProof/blank (0.01s)
+    --- PASS: TestRegistryProof/blocked (0.03s)
+    --- PASS: TestRegistryProof/ambiguous (0.02s)
+    --- PASS: TestRegistryProof/late (0.03s)
+    --- PASS: TestRegistryProof/old (0.03s)
+    --- PASS: TestRegistryProof/before (0.01s)
+    --- PASS: TestRegistryProof/cancel (0.01s)
+    --- PASS: TestRegistryProof/cleaner (0.01s)
+=== RUN   TestRegImport
+=== RUN   TestRegImport/imbalance
+=== RUN   TestRegImport/missing
+=== RUN   TestRegImport/duplicate
+=== RUN   TestRegImport/wrong-run
+=== RUN   TestRegImport/partial
+=== RUN   TestRegImport/legacy
+=== RUN   TestRegImport/wrong-object
+=== RUN   TestRegImport/invented-parent
+--- PASS: TestRegImport (0.18s)
+    --- PASS: TestRegImport/imbalance (0.01s)
+    --- PASS: TestRegImport/missing (0.02s)
+    --- PASS: TestRegImport/duplicate (0.02s)
+    --- PASS: TestRegImport/wrong-run (0.02s)
+    --- PASS: TestRegImport/partial (0.04s)
+    --- PASS: TestRegImport/legacy (0.03s)
+    --- PASS: TestRegImport/wrong-object (0.02s)
+    --- PASS: TestRegImport/invented-parent (0.03s)
+=== RUN   TestAssistHistoricalJoin
+=== RUN   TestAssistHistoricalJoin/direct
+=== RUN   TestAssistHistoricalJoin/alias
+=== RUN   TestAssistHistoricalJoin/unmapped
+=== RUN   TestAssistHistoricalJoin/parent
+=== RUN   TestAssistHistoricalJoin/unc
+=== RUN   TestAssistHistoricalJoin/partial
+=== RUN   TestAssistHistoricalJoin/no-session
+=== RUN   TestAssistHistoricalJoin/no-delete
+=== RUN   TestAssistHistoricalJoin/cleaner
+=== RUN   TestAssistHistoricalJoin/collision
+=== RUN   TestAssistHistoricalJoin/old
+=== RUN   TestAssistHistoricalJoin/overlap
+=== RUN   TestAssistHistoricalJoin/ambiguous
+=== RUN   TestAssistHistoricalJoin/security
+=== RUN   TestAssistHistoricalJoin/truncated
+=== RUN   TestAssistHistoricalJoin/other-session
+=== RUN   TestAssistHistoricalJoin/cut
+=== RUN   TestAssistHistoricalJoin/late
+=== RUN   TestAssistHistoricalJoin/missing-time
+=== RUN   TestAssistHistoricalJoin/unknown-layout
+--- PASS: TestAssistHistoricalJoin (0.03s)
+    --- PASS: TestAssistHistoricalJoin/direct (0.00s)
+    --- PASS: TestAssistHistoricalJoin/alias (0.00s)
+    --- PASS: TestAssistHistoricalJoin/unmapped (0.00s)
+    --- PASS: TestAssistHistoricalJoin/parent (0.00s)
+    --- PASS: TestAssistHistoricalJoin/unc (0.01s)
+    --- PASS: TestAssistHistoricalJoin/partial (0.00s)
+    --- PASS: TestAssistHistoricalJoin/no-session (0.00s)
+    --- PASS: TestAssistHistoricalJoin/no-delete (0.00s)
+    --- PASS: TestAssistHistoricalJoin/cleaner (0.00s)
+    --- PASS: TestAssistHistoricalJoin/collision (0.00s)
+    --- PASS: TestAssistHistoricalJoin/old (0.00s)
+    --- PASS: TestAssistHistoricalJoin/overlap (0.00s)
+    --- PASS: TestAssistHistoricalJoin/ambiguous (0.00s)
+    --- PASS: TestAssistHistoricalJoin/security (0.00s)
+    --- PASS: TestAssistHistoricalJoin/truncated (0.00s)
+    --- PASS: TestAssistHistoricalJoin/other-session (0.00s)
+    --- PASS: TestAssistHistoricalJoin/cut (0.00s)
+    --- PASS: TestAssistHistoricalJoin/late (0.01s)
+    --- PASS: TestAssistHistoricalJoin/missing-time (0.00s)
+    --- PASS: TestAssistHistoricalJoin/unknown-layout (0.00s)
+=== RUN   TestAssistLayout
+--- PASS: TestAssistLayout (0.00s)
+=== RUN   TestBinVolumeCommit
+--- PASS: TestBinVolumeCommit (0.00s)
+=== RUN   TestRegistryImportConsistency
+=== RUN   TestRegistryImportConsistency/before-scan
+=== RUN   TestRegistryImportConsistency/after-scan
+=== RUN   TestRegistryImportConsistency/inconsistent-frame
+=== RUN   TestRegistryImportConsistency/forged-store
+=== RUN   TestRegistryImportConsistency/wrong-event
+=== RUN   TestRegistryImportConsistency/reordered
+=== RUN   TestRegistryImportConsistency/legacy-patch
+=== RUN   TestRegistryImportConsistency/future-time
+--- PASS: TestRegistryImportConsistency (0.15s)
+    --- PASS: TestRegistryImportConsistency/before-scan (0.03s)
+    --- PASS: TestRegistryImportConsistency/after-scan (0.03s)
+    --- PASS: TestRegistryImportConsistency/inconsistent-frame (0.01s)
+    --- PASS: TestRegistryImportConsistency/forged-store (0.01s)
+    --- PASS: TestRegistryImportConsistency/wrong-event (0.02s)
+    --- PASS: TestRegistryImportConsistency/reordered (0.02s)
+    --- PASS: TestRegistryImportConsistency/legacy-patch (0.01s)
+    --- PASS: TestRegistryImportConsistency/future-time (0.01s)
+=== RUN   TestAssistPrecedence
+--- PASS: TestAssistPrecedence (0.00s)
 === RUN   TestAppBootstrap
---- PASS: TestAppBootstrap (0.03s)
+--- PASS: TestAppBootstrap (0.09s)
 === RUN   TestAdminCannotCollect
 --- PASS: TestAdminCannotCollect (0.00s)
 === RUN   TestHostile
---- PASS: TestHostile (0.08s)
+--- PASS: TestHostile (0.15s)
 === RUN   TestNoLegacyVerdict
 --- PASS: TestNoLegacyVerdict (0.00s)
 === RUN   TestHistoryPairs
---- PASS: TestHistoryPairs (0.22s)
+--- PASS: TestHistoryPairs (0.18s)
 === RUN   TestCollectionRecovery
 --- PASS: TestCollectionRecovery (0.00s)
 === RUN   TestRecentStartsAndIsolation
@@ -157,7 +309,7 @@ go version go1.27.5 linux/amd64
 === RUN   TestKeywordCatalogRules
 --- PASS: TestKeywordCatalogRules (0.00s)
 === RUN   TestReportTransport
---- PASS: TestReportTransport (0.07s)
+--- PASS: TestReportTransport (0.08s)
 === RUN   TestCleanAndUnavailable
 === RUN   TestCleanAndUnavailable/DMA
 === RUN   TestCleanAndUnavailable/Live
@@ -187,7 +339,7 @@ go version go1.27.5 linux/amd64
 === RUN   TestReplaceSamePath
 --- PASS: TestReplaceSamePath (0.00s)
 === RUN   TestEvidenceCap
---- PASS: TestEvidenceCap (0.00s)
+--- PASS: TestEvidenceCap (0.03s)
 === RUN   TestDownloadModuleWithoutCatalog
 --- PASS: TestDownloadModuleWithoutCatalog (0.00s)
 === RUN   Test31OnlyTwoModes
@@ -211,7 +363,7 @@ go version go1.27.5 linux/amd64
 === RUN   Test31Removal/post-exit
 === RUN   Test31Removal/expired_post-exit
 === RUN   Test31Removal/reused_name
---- PASS: Test31Removal (0.01s)
+--- PASS: Test31Removal (0.02s)
     --- PASS: Test31Removal/self (0.00s)
     --- PASS: Test31Removal/thread (0.00s)
     --- PASS: Test31Removal/updater (0.00s)
@@ -231,7 +383,7 @@ go version go1.27.5 linux/amd64
 === RUN   Test31DeleteIndex
 --- PASS: Test31DeleteIndex (0.00s)
 === RUN   Test31ConcurrentBrowserOptions
---- PASS: Test31ConcurrentBrowserOptions (0.07s)
+--- PASS: Test31ConcurrentBrowserOptions (0.10s)
 === RUN   Test31CIMNotComplete
 --- PASS: Test31CIMNotComplete (0.00s)
 === RUN   Test31BeforeStart
@@ -280,7 +432,7 @@ go version go1.27.5 linux/amd64
 === RUN   Test32RegLink/only_values
 === RUN   Test32RegLink/after_exit_contact
 === RUN   Test32RegLink/duplicate
---- PASS: Test32RegLink (0.03s)
+--- PASS: Test32RegLink (0.05s)
     --- PASS: Test32RegLink/thread (0.00s)
     --- PASS: Test32RegLink/write (0.00s)
     --- PASS: Test32RegLink/read (0.00s)
@@ -292,7 +444,7 @@ go version go1.27.5 linux/amd64
     --- PASS: Test32RegLink/other_account (0.00s)
     --- PASS: Test32RegLink/before (0.00s)
     --- PASS: Test32RegLink/record_order (0.00s)
-    --- PASS: Test32RegLink/late (0.00s)
+    --- PASS: Test32RegLink/late (0.01s)
     --- PASS: Test32RegLink/different_path (0.00s)
     --- PASS: Test32RegLink/different_instance (0.00s)
     --- PASS: Test32RegLink/separate_actors (0.00s)
@@ -301,7 +453,7 @@ go version go1.27.5 linux/amd64
     --- PASS: Test32RegLink/two_roots (0.00s)
     --- PASS: Test32RegLink/only_values (0.00s)
     --- PASS: Test32RegLink/after_exit_contact (0.00s)
-    --- PASS: Test32RegLink/duplicate (0.00s)
+    --- PASS: Test32RegLink/duplicate (0.01s)
 === RUN   Test32InvalidEvents
 --- PASS: Test32InvalidEvents (0.00s)
 === RUN   Test32CrossSession
@@ -334,7 +486,7 @@ go version go1.27.5 linux/amd64
 === RUN   Test32SinglePCA/late
 === RUN   Test32SinglePCA/wrong_actor
 === RUN   Test32SinglePCA/no_game
---- PASS: Test32SinglePCA (0.00s)
+--- PASS: Test32SinglePCA (0.01s)
     --- PASS: Test32SinglePCA/own (0.00s)
     --- PASS: Test32SinglePCA/different_path (0.00s)
     --- PASS: Test32SinglePCA/not_PCA (0.00s)
@@ -359,7 +511,7 @@ go version go1.27.5 linux/amd64
 === RUN   Test33Coverage44
 --- PASS: Test33Coverage44 (0.00s)
 === RUN   Test33BrowserEmptyHash
---- PASS: Test33BrowserEmptyHash (0.01s)
+--- PASS: Test33BrowserEmptyHash (0.03s)
 === RUN   Test33VolumePriorityAndBounds
 --- PASS: Test33VolumePriorityAndBounds (0.00s)
 === RUN   Test33LateGameSeparateBudget
@@ -381,7 +533,7 @@ go version go1.27.5 linux/amd64
 === RUN   Test34Lifecycle/partial
 === RUN   Test34Lifecycle/clock
 === RUN   Test34Lifecycle/duplicate
---- PASS: Test34Lifecycle (0.00s)
+--- PASS: Test34Lifecycle (0.01s)
     --- PASS: Test34Lifecycle/linked (0.00s)
     --- PASS: Test34Lifecycle/same (0.00s)
     --- PASS: Test34Lifecycle/CCleaner (0.00s)
@@ -431,7 +583,7 @@ go version go1.27.5 linux/amd64
 === RUN   Test35IndependentRemoval/cleaner
 === RUN   Test35IndependentRemoval/archive
 === RUN   Test35IndependentRemoval/oldArchive
---- PASS: Test35IndependentRemoval (0.01s)
+--- PASS: Test35IndependentRemoval (0.02s)
     --- PASS: Test35IndependentRemoval/ok (0.00s)
     --- PASS: Test35IndependentRemoval/trusted (0.00s)
     --- PASS: Test35IndependentRemoval/off (0.00s)
@@ -459,19 +611,19 @@ go version go1.27.5 linux/amd64
 === RUN   Test36PeriodAndSelectedRun/unknown
 === RUN   Test36PeriodAndSelectedRun/noPublisher
 === RUN   Test36PeriodAndSelectedRun/noHash
---- PASS: Test36PeriodAndSelectedRun (0.06s)
-    --- PASS: Test36PeriodAndSelectedRun/old (0.00s)
+--- PASS: Test36PeriodAndSelectedRun (0.09s)
+    --- PASS: Test36PeriodAndSelectedRun/old (0.02s)
     --- PASS: Test36PeriodAndSelectedRun/current (0.01s)
-    --- PASS: Test36PeriodAndSelectedRun/otherUser (0.00s)
+    --- PASS: Test36PeriodAndSelectedRun/otherUser (0.01s)
     --- PASS: Test36PeriodAndSelectedRun/duplicate (0.01s)
-    --- PASS: Test36PeriodAndSelectedRun/late (0.02s)
-    --- PASS: Test36PeriodAndSelectedRun/badTime (0.00s)
-    --- PASS: Test36PeriodAndSelectedRun/future (0.01s)
-    --- PASS: Test36PeriodAndSelectedRun/unknown (0.00s)
+    --- PASS: Test36PeriodAndSelectedRun/late (0.01s)
+    --- PASS: Test36PeriodAndSelectedRun/badTime (0.01s)
+    --- PASS: Test36PeriodAndSelectedRun/future (0.00s)
+    --- PASS: Test36PeriodAndSelectedRun/unknown (0.01s)
     --- PASS: Test36PeriodAndSelectedRun/noPublisher (0.01s)
     --- PASS: Test36PeriodAndSelectedRun/noHash (0.01s)
 === RUN   Test36ContextOnly
---- PASS: Test36ContextOnly (0.00s)
+--- PASS: Test36ContextOnly (0.01s)
 === RUN   Test36LiveOrigin
 === RUN   Test36LiveOrigin/match
 === RUN   Test36LiveOrigin/overlay
@@ -486,20 +638,20 @@ go version go1.27.5 linux/amd64
 === RUN   Test36LiveOrigin/changed
 === RUN   Test36LiveOrigin/single
 === RUN   Test36LiveOrigin/latePartial
---- PASS: Test36LiveOrigin (0.02s)
-    --- PASS: Test36LiveOrigin/match (0.00s)
+--- PASS: Test36LiveOrigin (0.05s)
+    --- PASS: Test36LiveOrigin/match (0.01s)
     --- PASS: Test36LiveOrigin/overlay (0.00s)
     --- PASS: Test36LiveOrigin/access (0.00s)
     --- PASS: Test36LiveOrigin/stale (0.00s)
     --- PASS: Test36LiveOrigin/future (0.00s)
     --- PASS: Test36LiveOrigin/missingHash (0.00s)
     --- PASS: Test36LiveOrigin/partial (0.00s)
-    --- PASS: Test36LiveOrigin/pid (0.00s)
+    --- PASS: Test36LiveOrigin/pid (0.01s)
     --- PASS: Test36LiveOrigin/trusted (0.00s)
     --- PASS: Test36LiveOrigin/off (0.00s)
     --- PASS: Test36LiveOrigin/changed (0.00s)
     --- PASS: Test36LiveOrigin/single (0.00s)
-    --- PASS: Test36LiveOrigin/latePartial (0.00s)
+    --- PASS: Test36LiveOrigin/latePartial (0.01s)
 === RUN   Test36DriverHistory
 === RUN   Test36DriverHistory/pair
 === RUN   Test36DriverHistory/name
@@ -512,14 +664,14 @@ go version go1.27.5 linux/amd64
 === RUN   Test36DriverHistory/trust
 === RUN   Test36DriverHistory/unlisted
 === RUN   Test36DriverHistory/cut
---- PASS: Test36DriverHistory (0.03s)
-    --- PASS: Test36DriverHistory/pair (0.00s)
-    --- PASS: Test36DriverHistory/name (0.00s)
-    --- PASS: Test36DriverHistory/repeat (0.00s)
+--- PASS: Test36DriverHistory (0.06s)
+    --- PASS: Test36DriverHistory/pair (0.01s)
+    --- PASS: Test36DriverHistory/name (0.02s)
+    --- PASS: Test36DriverHistory/repeat (0.01s)
     --- PASS: Test36DriverHistory/wrong (0.00s)
     --- PASS: Test36DriverHistory/old (0.00s)
     --- PASS: Test36DriverHistory/bad (0.00s)
-    --- PASS: Test36DriverHistory/off (0.00s)
+    --- PASS: Test36DriverHistory/off (0.01s)
     --- PASS: Test36DriverHistory/dma (0.00s)
     --- PASS: Test36DriverHistory/trust (0.00s)
     --- PASS: Test36DriverHistory/unlisted (0.00s)
@@ -529,11 +681,11 @@ go version go1.27.5 linux/amd64
 === RUN   Test36Volumes/C:
 === RUN   Test36Volumes/split
 === RUN   Test36Volumes/wrongEnd
---- PASS: Test36Volumes (0.01s)
-    --- PASS: Test36Volumes/D: (0.00s)
-    --- PASS: Test36Volumes/C: (0.00s)
-    --- PASS: Test36Volumes/split (0.00s)
-    --- PASS: Test36Volumes/wrongEnd (0.00s)
+--- PASS: Test36Volumes (0.05s)
+    --- PASS: Test36Volumes/D: (0.01s)
+    --- PASS: Test36Volumes/C: (0.01s)
+    --- PASS: Test36Volumes/split (0.01s)
+    --- PASS: Test36Volumes/wrongEnd (0.02s)
 === RUN   Test36IndependentContact
 === RUN   Test36IndependentContact/pca
 === RUN   Test36IndependentContact/memory
@@ -544,18 +696,18 @@ go version go1.27.5 linux/amd64
 === RUN   Test36IndependentContact/trusted
 === RUN   Test36IndependentContact/reversed
 === RUN   Test36IndependentContact/unknown
---- PASS: Test36IndependentContact (0.03s)
-    --- PASS: Test36IndependentContact/pca (0.00s)
-    --- PASS: Test36IndependentContact/memory (0.00s)
-    --- PASS: Test36IndependentContact/closed (0.00s)
-    --- PASS: Test36IndependentContact/other (0.00s)
-    --- PASS: Test36IndependentContact/wrongPID (0.00s)
+--- PASS: Test36IndependentContact (0.09s)
+    --- PASS: Test36IndependentContact/pca (0.01s)
+    --- PASS: Test36IndependentContact/memory (0.01s)
+    --- PASS: Test36IndependentContact/closed (0.01s)
+    --- PASS: Test36IndependentContact/other (0.01s)
+    --- PASS: Test36IndependentContact/wrongPID (0.01s)
     --- PASS: Test36IndependentContact/oneLog (0.00s)
-    --- PASS: Test36IndependentContact/trusted (0.00s)
+    --- PASS: Test36IndependentContact/trusted (0.02s)
     --- PASS: Test36IndependentContact/reversed (0.00s)
     --- PASS: Test36IndependentContact/unknown (0.00s)
 === RUN   Test36SaturatedReport
---- PASS: Test36SaturatedReport (0.08s)
+--- PASS: Test36SaturatedReport (0.15s)
 === RUN   TestPFVersions
 --- PASS: TestPFVersions (0.00s)
 === RUN   TestUSNBounded
@@ -563,7 +715,7 @@ go version go1.27.5 linux/amd64
 === RUN   TestShimNames
 --- PASS: TestShimNames (0.00s)
 === RUN   TestThreeContainers
---- PASS: TestThreeContainers (0.01s)
+--- PASS: TestThreeContainers (0.02s)
 === RUN   TestCorrelatedRuns
 --- PASS: TestCorrelatedRuns (0.00s)
 === RUN   TestNoUncorroboratedAutomation
@@ -597,14 +749,14 @@ go version go1.27.5 linux/amd64
 --- PASS: FuzzReport (0.00s)
     --- PASS: FuzzReport/seed#0 (0.00s)
 PASS
-ok  	nova/source	2.177s
+ok  	nova/source	4.750s
 ?   	nova/source/cmd/rules	[no test files]
 ?   	nova/source/internal/catalog	[no test files]
 ?   	nova/source/internal/peid	[no test files]
 === RUN   TestIndependence
 --- PASS: TestIndependence (0.00s)
 PASS
-ok  	nova/source/internal/proof	1.013s
+ok  	nova/source/internal/proof	1.627s
 PASS synthetic PowerShell objects: event XML projection, PnP properties and DMA capability
 PASS synthetic Defender event and signature projection
 PASS synthetic Security 4688, account isolation and no command line
@@ -618,37 +770,3 @@ PASS Security 4688 / 4689 target SID, logon and exit projection
 PASS 0
 PASS 1
 PASS Linux checks
-PASS Windows cross-compile and analyst vet
-PASS windows/amd64 build
-FuzzWER
-fuzz: elapsed: 0s, gathering baseline coverage: 0/79 completed
-fuzz: elapsed: 1s, gathering baseline coverage: 79/79 completed, now fuzzing with 2 workers
-fuzz: elapsed: 3s, execs: 14727 (4908/sec), new interesting: 6 (total: 85)
-fuzz: elapsed: 6s, execs: 37583 (7618/sec), new interesting: 16 (total: 95)
-fuzz: elapsed: 6s, execs: 37583 (0/sec), new interesting: 16 (total: 95)
-PASS
-ok  	nova/source	6.085s
-FuzzReport
-fuzz: elapsed: 0s, gathering baseline coverage: 0/76 completed
-fuzz: elapsed: 1s, gathering baseline coverage: 76/76 completed, now fuzzing with 2 workers
-fuzz: elapsed: 3s, execs: 11224 (3741/sec), new interesting: 21 (total: 97)
-fuzz: elapsed: 6s, execs: 26338 (5038/sec), new interesting: 57 (total: 133)
-fuzz: elapsed: 6s, execs: 26338 (0/sec), new interesting: 57 (total: 133)
-PASS
-ok  	nova/source	6.041s
-FuzzJournal
-fuzz: elapsed: 0s, gathering baseline coverage: 0/11 completed
-fuzz: elapsed: 0s, gathering baseline coverage: 11/11 completed, now fuzzing with 2 workers
-fuzz: elapsed: 3s, execs: 29335 (9776/sec), new interesting: 5 (total: 16)
-fuzz: elapsed: 6s, execs: 56056 (8907/sec), new interesting: 9 (total: 20)
-fuzz: elapsed: 6s, execs: 56056 (0/sec), new interesting: 9 (total: 20)
-PASS
-ok  	nova/source	6.308s
-FuzzLaunchRows
-fuzz: elapsed: 0s, gathering baseline coverage: 0/42 completed
-fuzz: elapsed: 0s, gathering baseline coverage: 42/42 completed, now fuzzing with 2 workers
-fuzz: elapsed: 3s, execs: 14416 (4805/sec), new interesting: 8 (total: 50)
-fuzz: elapsed: 6s, execs: 33947 (6508/sec), new interesting: 11 (total: 53)
-fuzz: elapsed: 7s, execs: 33947 (0/sec), new interesting: 11 (total: 53)
-PASS
-ok  	nova/source	7.036s

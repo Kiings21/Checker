@@ -14,7 +14,9 @@ import (
 
 // Set by the release build. The analyst binary cannot initiate collection.
 
-const build = "1.0.0"
+const build = "1.1.1"
+const registryBuild = "1.1.0"
+const stableBuild = "1.0.0"
 const priorBuild = "1.0.0-rc1"
 const reportLimit = 12 << 20
 
@@ -86,7 +88,10 @@ func importReport(b []byte) (Report, error) {
 	var r Report
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
-	if checkJSON(b) != nil || d.Decode(&r) != nil || !reportID.MatchString(r.ID) || r.Engine != "sentinel/1" || (r.Build != build && r.Build != priorBuild) || r.Mode != "game" && r.Mode != "dma" || parseTime(r.Start).IsZero() || parseTime(r.End).Before(parseTime(r.Start)) || len(r.Evidence) > 500 || len(r.Devices) > 1500 || len(r.Modules) > 1500 || len(r.Sources) > 5000 {
+	if checkJSON(b) != nil || d.Decode(&r) != nil || !reportID.MatchString(r.ID) || r.Engine != "sentinel/1" || (r.Build != build && r.Build != registryBuild && r.Build != stableBuild && r.Build != priorBuild) || r.Mode != "game" && r.Mode != "dma" || parseTime(r.Start).IsZero() || parseTime(r.End).Before(parseTime(r.Start)) || len(r.Evidence) > 500 || len(r.Devices) > 1500 || len(r.Modules) > 1500 || len(r.Sources) > 5000 {
+		return Report{}, errInput
+	}
+	if !r.validRegChanges() {
 		return Report{}, errInput
 	}
 	// Do not trust an imported verdict, coverage counters or action instructions.
@@ -108,7 +113,7 @@ func importReport(b []byte) (Report, error) {
 		}
 		wrongMode := (r.Mode == "dma") != (v.Rule == "pci-install")
 		incompleteCatalog := v.Rule == "catalog-frame" && (r.Build == priorBuild || !r.frameSupport(*v))
-		evaluate(v, r.Cancelled || wrongMode || incompleteCatalog)
+		evaluate(v, r.Cancelled || wrongMode || incompleteCatalog || v.Rule == "thread-registry-removal" && !r.supportsRegFinding(*v))
 		if v.Title == "" || v.Source == "" || v.Alternative == "" || v.Kind != "review" && v.Kind != "info" {
 			return Report{}, errInput
 		}

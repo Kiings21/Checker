@@ -13,6 +13,7 @@ type RegistryFrame struct {
 	Counts map[string]int
 }
 type RegistryAudit struct {
+	Changes               []regDiff `json:",omitempty"`
 	Previous              *RegistryFrame
 	Start                 RegistryFrame
 	End                   *RegistryFrame
@@ -23,7 +24,7 @@ type RegistryAudit struct {
 type regRemoval struct {
 	When, Store, Action, Guid, Image string
 	Record                           int64
-	Root, OwnPCA                     bool
+	Root, OwnPCA, OwnEntry           bool
 }
 type registryLog struct {
 	Events        []regRemoval
@@ -121,6 +122,10 @@ func (s *Scan) acceptRegEvents(log registryLog) {
 		at := parseTime(v.When)
 		if v.Record <= 0 || seen[v.Record] || at.IsZero() || at.After(now) || now.Sub(at) > time.Duration(s.req.Days)*24*time.Hour ||
 			(v.Action != "DeleteKey" && v.Action != "DeleteValue") || v.Root && v.Action != "DeleteKey" || v.OwnPCA && (v.Store != "PCA" || v.Action != "DeleteValue") {
+			log.Skipped++
+			continue
+		}
+		if v.OwnEntry && (v.Action != "DeleteValue" || v.Store != "MUICache" && v.Store != "UserAssist") {
 			log.Skipped++
 			continue
 		}

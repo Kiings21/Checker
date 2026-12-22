@@ -158,6 +158,7 @@ func (s *Scan) events() {
 			}
 			s.analyze(t)
 			s.targetEvents = t.Events
+			s.regTraceCut = t.Cut || t.RetryError
 			starts, deletes, loads := 0, 0, 0
 			for _, e := range t.Events {
 				switch e.ID {
@@ -464,6 +465,7 @@ func (s *Scan) modules(pid uint32, observed map[string]string) (int, bool) {
 func (s *Scan) cheats() {
 	if s.deepGame() {
 		s.beginRegistry(countHistory())
+		s.collect("Состав реестра · начало", func() { s.beforeIndex = s.registryIndex() })
 	}
 	l := liveAudit{observed: map[string]string{}}
 	probe := func(p int) {
@@ -567,6 +569,7 @@ func (s *Scan) cheats() {
 		s.collect("WER", s.moreHistory)
 		s.collect("События реестра", s.collectRegEvents)
 		s.endRegistry(countHistory())
+		s.collect("Состав реестра · конец", func() { s.compareIndex(s.beforeIndex, s.registryIndex()) })
 	}
 	if s.ctx.Err() != nil {
 		return

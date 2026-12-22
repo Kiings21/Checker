@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/binary"
 	"fmt"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -121,9 +120,10 @@ func readUserAssist(st *regStats) []regItem {
 			} else {
 				it.Name = name
 			}
-			if b, _, e := k.GetBinaryValue(n); e == nil && len(b) >= 68 {
-				it.Count = int(binary.LittleEndian.Uint32(b[4:]))
-				it.When = fileTime(b[60:])
+			if b, _, e := k.GetBinaryValue(n); e == nil {
+				it.assistData(b)
+			} else {
+				complete = false
 			}
 			out = append(out, it)
 		}
@@ -433,7 +433,11 @@ func (s *Scan) registryTraces(history bool, progress int) {
 	if history {
 		dev := deviceMap()
 		items = append(items, readMUI(&st)...)
-		items = append(items, readUserAssist(&st)...)
+		ua := readUserAssist(&st)
+		if s.deepGame() && st.UARead {
+			s.indexAssist(ua, userFolderMap(), true)
+		}
+		items = append(items, ua...)
 		items = append(items, readBAM(&st, dev)...)
 		items = append(items, readLayers(&st)...)
 		items = append(items, readPCA(&st)...)
