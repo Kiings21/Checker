@@ -28,6 +28,7 @@ type Local struct {
 	History []Report
 }
 type State struct {
+	Live                                liveCoverage
 	Role, Build                         string
 	Keywords, Drivers, Tools, Manifests int
 
@@ -141,6 +142,7 @@ func (a *App) start(q Request) error {
 	a.state.Running = true
 
 	a.state.Progress = 1
+	a.state.Live = liveCoverage{}
 	a.state.Message = "Подготовка"
 	a.state.Result = nil
 	a.state.Log = nil
@@ -186,6 +188,7 @@ func (a *App) start(q Request) error {
 		a.Lock()
 		defer a.Unlock()
 		a.state.Progress = max(p, a.state.Progress)
+		a.state.Live = s.previewCoverage()
 		a.state.Message = m
 		a.state.Log = append(a.state.Log, now()+"  "+m)
 		if len(a.state.Log) > 12 {
@@ -279,7 +282,7 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" {
-		typ, ok := map[string]string{"/": "text/html", "/ui.css": "text/css", "/studio.js": "text/javascript", "/studio.css": "text/css", "/motion.js": "text/javascript", "/ui.js": "text/javascript", "/nova.svg": "image/svg+xml", "/inter.ttf": "font/ttf", "/bold.ttf": "font/ttf"}[r.URL.Path]
+		typ, ok := map[string]string{"/": "text/html", "/ui.css": "text/css", "/studio.js": "text/javascript", "/studio.css": "text/css", "/motion.js": "text/javascript", "/investigation.js": "text/javascript", "/review.js": "text/javascript", "/ui.js": "text/javascript", "/nova.svg": "image/svg+xml", "/inter.ttf": "font/ttf", "/bold.ttf": "font/ttf"}[r.URL.Path]
 		if !ok {
 			http.NotFound(w, r)
 			return

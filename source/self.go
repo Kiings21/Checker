@@ -10,7 +10,7 @@ import (
 func selfTest() int {
 	a := &App{host: "127.0.0.1:8123", secret: random(32), seen: time.Now()}
 	a.load()
-	for _, path := range []string{"/", "/studio.js", "/studio.css", "/motion.js", "/ui.js", "/ui.css", "/nova.svg", "/inter.ttf", "/bold.ttf", "/state"} {
+	for _, path := range []string{"/", "/studio.js", "/studio.css", "/motion.js", "/investigation.js", "/review.js", "/ui.js", "/ui.css", "/nova.svg", "/inter.ttf", "/bold.ttf", "/state"} {
 		method := "GET"
 		if path == "/state" {
 			method = "POST"

@@ -6,7 +6,7 @@
  --ease-out-expo:cubic-bezier(.16,1,.3,1);
  --ease-out-quart:cubic-bezier(.25,1,.5,1);
  --ease-in-out-quint:cubic-bezier(.83,0,.17,1);
- --dur-micro:120ms;--dur-fast:180ms;--dur-base:260ms;--dur-slow:420ms;
+ --dur-micro:120ms;--dur-fast:180ms;--dur-base:200ms;--dur-slow:220ms;
  --dur-ambient:3600ms;--stagger-step:32ms;
 }
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#434347 transparent}
@@ -22,7 +22,7 @@ header,footer,.row,.actions,.brand,.filters,.line,.tabs{display:flex;align-items
 header,footer{padding:0 26px;background:var(--bg);flex-wrap:wrap;z-index:2}header{min-height:62px;border-bottom:1px solid var(--b);position:sticky;top:0}footer{min-height:52px;border-top:1px solid var(--b);font-size:12px;color:var(--m);justify-content:space-between}
 .brand{font-weight:700;font-size:16px;letter-spacing:-.04em}.brand img{width:25px}.brand span{color:var(--y);margin-left:-7px}
 .row,.line{justify-content:space-between}.row,.actions,.filters,.tabs{flex-wrap:wrap}.push{margin-left:auto}.flat,nav button,.tabs button{background:transparent;color:var(--m);border-color:transparent;font-weight:400}.flat:hover,nav button:hover,.tabs button:hover{color:white;background:#1b1b1f;border-color:transparent}
-.stage{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;flex:1;position:relative;isolation:isolate;overflow:hidden;padding:32px 20px;animation:enter 280ms var(--ease-out-expo)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;flex:1;position:relative;isolation:isolate;overflow:hidden;padding:32px 20px;animation:enter 200ms var(--ease-out-expo)}
 dialog{background:var(--p);border:1px solid #333337;color:inherit;padding:27px;border-radius:6px;width:min(520px,95vw);max-height:88vh}
 dialog[open],.fade{animation:enter var(--dur-fast) var(--ease-out-quart)}dialog::backdrop{background:#000b}dialog .actions{margin-top:22px}dialog input:not([type=checkbox]){width:100%}
 #toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);padding:14px 22px;z-index:9;background:#272729;border:1px solid #505052;border-radius:6px}

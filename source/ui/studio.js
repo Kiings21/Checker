@@ -1,7 +1,9 @@
 'use strict'
 
+let showGraph=false
 let dllIndex=0,dllCategory=0,dllQuery='',dllZoom=100,inspector=0,timeZoom=0,timeCenter=0
 function resetStudio(){
+ showGraph=false
  dllIndex=-1;dllCategory=inspector=timeZoom=timeCenter=0
  dllZoom=100;dllQuery=''
 }
@@ -13,12 +15,10 @@ function moduleData(report){
  const index=new Map(),list=[]
  function add(m,live){
   const key=identity(m.Name,m.Hash)
-  let item=key&&index.get(key)
-  if(!item){
-   item={...m,id:list.length,live,logs:[],links:new Set(),key}
-   list.push(item)
-   if(key)index.set(key,item)
-  }
+  // The key describes equal content only. Never collapse individual rows.
+  const item={...m,id:list.length,live,logs:[],links:new Set(),key}
+  list.push(item)
+  if(key)index.set(key,index.has(key)?null:item)
   return item
  }
  for(const v of report.Modules||[])add(v,true)
@@ -36,7 +36,7 @@ const sigLabel=v=>new Map([['Valid','Подпись проверена'],['NotSi
 function moduleLink(e){
  for(const f of e.Facts||[]){
   const v=moduleData(r).index.get(identity(f.Object,f.SHA256))
-  if(v)return btn('dll:'+v.id,'Схема DLL','','dll')
+  if(v)return btn('dll:'+v.id,'Сравнить DLL','','dll')
  }
  return ''
 }
@@ -62,8 +62,13 @@ function atlasBody(){
  let v=all[dllIndex]
  if(!a.includes(v)){v=a[0];dllIndex=v.id;inspector=0}
  const n=Math.max(a.indexOf(v)+1,limit)
+ if(!showGraph)return `<div class="panel dllTable">
+ <div class="row"><h3>Модули · ${a.length}</h3><small>Выберите строку, чтобы открыть связи</small></div>
+ <div class="dllHeaders"><span>Имя</span><span>Подпись</span><span>SHA-256</span><span>Источник</span></div>
+ ${a.slice(0,limit).map(m=>btn('dll:'+m.id,`<b>${esc(m.Name)}</b><span>${esc(m.live?sigLabel(m):'Нет сведений')}</span><code>${hashKey(m.Hash).slice(0,12)||'Нет хеша'}</code><span>${m.live?'Снимок':'Журнал'}</span>${ic('arrow',15)}`,'item dllrow')).join('')}
+ ${a.length>limit?btn('more','Показать ещё'):''}</div>`
  return `<div class="moduleShelf"><div class="row"><b>Модули</b>${tag(a.length+' из '+all.length)}</div><div class="shelfRows">${a.slice(0,n).map(dllRow).join('')}${n<a.length?btn('more','Показать ещё'):''}</div></div>
- <div class="panel atlasPanel"><div class="row"><h3>Карта связей</h3><div class="filters"><button data-a="zoom:-1" aria-label="Уменьшить" ${dllZoom===100?'disabled':''}>−</button>
+ <div class="panel atlasPanel"><div class="row"><div class="actions">${btn('table','К таблице','flat','list')}<h3>Карта связей</h3></div><div class="filters"><button data-a="zoom:-1" aria-label="Уменьшить" ${dllZoom===100?'disabled':''}>−</button>
  <button data-a="zoom:0" title="Сбросить масштаб">${dllZoom}%</button>
  <button data-a="zoom:1" aria-label="Увеличить" ${dllZoom===200?'disabled':''}>+</button></div></div>
  <div id="viewport" tabindex="0" aria-label="Схема модуля, перетащите для перемещения"><div class="mapSpace" style="--zoom:${dllZoom/100}">
@@ -86,7 +91,7 @@ function inspectNode(v){
  if(inspector===1)return (v.live?recordLine('Снимки игры · '+(v.Samples??'нет данных'),time(v.First)+' – '+time(v.Last)):'')+v.logs.map(z=>recordLine(z.Action,time(z.At)+' · '+z.Origin,z.Actor)+(z.Run&&r.Runs?.some(t=>t.Record===z.Run)?btn('session:'+Number(z.Run),'Сеанс №'+Number(z.Run),'flat','time'):'')).join('')
  if(inspector===2)return recordLine(sigLabel(v),v.Signer||'Издатель не указан','Локальная проверка файла. Отсутствие результата само по себе не указывает на нарушение.')
  if(inspector===3)return [...v.links].map(i=>entry(ev()[i],i)).join('')||blank('Нет наблюдений с тем же именем и SHA-256.')
- return `<div class="row"><b>${esc(v.Name)}</b>${hashKey(v.Hash)?btn('copyDLL','Скопировать SHA-256','flat','copy'):tag('Нет SHA-256')}</div><code>${hashKey(v.Hash)}</code><p>${v.key?'Связи по имени и SHA-256. Выберите узел для подробностей.':'Хеш неизвестен. Объединение с другими источниками отключено.'}</p>`
+ return `<div class="row"><b>${esc(v.Name)}</b>${hashKey(v.Hash)?btn('copyDLL','Скопировать SHA-256','flat','copy'):tag('Нет SHA-256')}</div><code>${hashKey(v.Hash)}</code><p>${v.key?'Совпадение имени и SHA-256 описывает содержимое. Идентичность файлов не установлена.':'Хеш неизвестен. Объединение с другими источниками отключено.'}</p>`
 }
 function zoomGraph(step){
  const box=$('#viewport'),canvas=$('.diagram')
@@ -158,16 +163,18 @@ function compareDetails(a,b){
 function studioAct(k,i){
  switch(k){
  case 'scopeGaps':go('list',{scope:'miss'});return true
+ case 'table':showGraph=false;paint();return true
  case 'dll':
+  showGraph=true
   if(page!=='dll'||term){
-   go('dll',{dll:i})
+   go('dll',{dll:i,graph:true})
    $('.dllrow.on')?.scrollIntoView({block:'nearest'})
    if(innerWidth<=970)$('#viewport')?.scrollIntoView({block:'nearest'})
    return true
   }
   dllIndex=i;inspector=0;dllZoom=100
   break
- case 'dllFilter':dllCategory=i;dllIndex=-1;inspector=0;dllZoom=100;limit=80;break
+ case 'dllFilter':showGraph=false;dllCategory=i;dllIndex=-1;inspector=0;dllZoom=100;limit=80;break
  case 'zoom':zoomGraph(i);return true
  case 'node':
   inspector=i

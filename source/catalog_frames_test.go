@@ -74,7 +74,7 @@ func TestSignedFrameRoundTrip(t *testing.T) {
 			s.finalizeSentinel(test == "cancel")
 			switch test {
 			case "old":
-				s.r.Build = priorBuild
+				asLegacy(&s.r, priorBuild)
 			case "invalid-mode":
 				s.r.Mode = "dma"
 			case "edited-file":

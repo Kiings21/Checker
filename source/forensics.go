@@ -81,6 +81,7 @@ func shimNames(b []byte) []string {
 }
 
 type change struct {
+	usn    uint64
 	ref    uint64
 	reason uint32
 	name   string
@@ -161,7 +162,7 @@ func (d *journalDecoder) page(b []byte, ids map[uint64]string) ([]change, bool) 
 			}
 			id = d.token(ref)
 		}
-		out = append(out, change{id, le.Uint32(v[40+delta:]), name, fileTime(v[32+delta:])})
+		out = append(out, change{le.Uint64(v[24+delta:]), id, le.Uint32(v[40+delta:]), name, fileTime(v[32+delta:])})
 	}
 	return out, true
 }

@@ -191,6 +191,7 @@ func (s *Scan) linkEntryLoss(contacts []gameContact) {
 				e.Title = "Создание потока в игре и исчезновение следов программы"
 				e.Source = sysref(c.Action) + " + " + e.Source
 				thread := sysFact(c.Action, "thread", name)
+				e.History = processHistory(c.Start)
 				thread.SHA256 = c.Start.Hash
 				e.Facts = append([]observation{thread}, e.Facts...)
 			}
@@ -272,7 +273,7 @@ func (r Report) validRegChanges() bool {
 	if r.Registry == nil || len(r.Registry.Changes) == 0 {
 		return true
 	}
-	if (r.Build != build && r.Build != previousPatch && r.Build != registryBuild) || r.Mode != "game" || len(r.Registry.Changes) > len(regStores) {
+	if (r.Build != build && r.Build != previousUI && r.Build != previousPatch && r.Build != registryBuild) || r.Mode != "game" || len(r.Registry.Changes) > len(regStores) {
 		return false
 	}
 	seen := map[string]bool{}
@@ -295,7 +296,7 @@ func (r Report) validRegChanges() bool {
 	return true
 }
 func (r Report) supportsRegFinding(e Evidence) bool {
-	if (r.Build != build && r.Build != previousPatch && r.Build != registryBuild) || r.Registry == nil || !removalProof(&e) {
+	if (r.Build != build && r.Build != previousUI && r.Build != previousPatch && r.Build != registryBuild) || r.Registry == nil || !removalProof(&e) {
 		return false
 	}
 	linked := 0

@@ -63,7 +63,7 @@ func (s *Scan) reconcileArtifacts() {
 			c := s.dossier(m.path, m.hash)
 			c.review = true
 			c.note(v.When, src, "Удаление между снимками одного процесса", m.path)
-			s.add(Evidence{Time: v.When, Source: src, Tag: "cleanup", Title: "Модуль исчез из игры, файл удалён между снимками", Fact: basename(m.path) + " · совпали путь и SHA-256 " + m.hash + " · " + m.from + " — " + m.to, Alternative: "Возможны карантин или штатная очистка. Проверить процесс, удаливший файл.", Kind: "review"})
+			s.add(Evidence{Facts: []observation{sysFact(v, "delete", v.File)}, Time: v.When, Source: src, Tag: "cleanup", Title: "Модуль исчез из игры, файл удалён между снимками", Fact: basename(m.path) + " · совпали путь и SHA-256 " + m.hash + " · " + m.from + " — " + m.to, Alternative: "Возможны карантин или штатная очистка. Проверить процесс, удаливший файл.", Kind: "review"})
 			break
 		}
 	}

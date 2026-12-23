@@ -256,7 +256,9 @@ func TestReportRetainsRCBuild(t *testing.T) {
 	s := localSample()
 	s.finalizeSentinel(false)
 	for _, v := range []string{build, priorBuild, "unrecognized"} {
-		s.r.Build = v
+		if v != build {
+			asLegacy(&s.r, v)
+		}
 		b, _ := json.Marshal(s.r)
 		r, err := importReport(b)
 		if v == "unrecognized" {

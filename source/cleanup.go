@@ -16,10 +16,12 @@ const (
 )
 
 type life struct {
+	old         change
 	first, last change
 	phase       uint32
 }
 type lifecycle struct {
+	history     []primaryEvent
 	first, last change
 	drive       string
 }
@@ -57,7 +59,7 @@ func (s *Scan) volumeLifetimes(drive string, rows []change, now time.Time) {
 			}
 		}
 		if reason == usnCreate {
-			pending[v.ref] = life{v, v, reason}
+			pending[v.ref] = life{first: v, last: v, phase: reason}
 			continue
 		}
 		delete(pending, v.ref)
@@ -68,7 +70,11 @@ func (s *Scan) volumeLifetimes(drive string, rows []change, now time.Time) {
 		switch {
 		case reason == usnOld && p.phase == usnCreate && same,
 			reason == usnNew && p.phase == usnOld && !same && v.at.Sub(p.last.at) <= time.Minute:
-			pending[v.ref] = life{p.first, v, reason}
+			if reason == usnOld {
+				p.old = v
+			}
+			p.last, p.phase = v, reason
+			pending[v.ref] = p
 		case reason == usnDelete && p.phase == usnNew && same && programArtifact(p.first.name) && programArtifact(v.name):
 			if len(s.cycles) >= 128 {
 				if !s.r.Limited {
@@ -77,8 +83,9 @@ func (s *Scan) volumeLifetimes(drive string, rows []change, now time.Time) {
 				s.r.Limited = true
 				continue
 			}
-			s.cycles = append(s.cycles, lifecycle{p.first, v, drive})
-			s.cleanup(v.at, src, "Создание, переименование и удаление", fmt.Sprintf("%s → %s · %s — %s", p.first.name, v.name, stamp(p.first.at), stamp(v.at)))
+			history := journalHistory(drive, p.first, p.old, p.last, v)
+			s.cycles = append(s.cycles, lifecycle{history, p.first, v, drive})
+			s.add(Evidence{History: history, Time: stamp(v.at), Source: src, Tag: "cleanup", Kind: "info", Alternative: "Возможны обновление, распаковка или карантин.", Title: "Создание, переименование и удаление", Fact: fmt.Sprintf("%s → %s · %s — %s", p.first.name, v.name, stamp(p.first.at), stamp(v.at))})
 		}
 	}
 	if peak >= 10 {
@@ -151,6 +158,7 @@ func (s *Scan) linkCleanup(contacts []gameContact, events []Event) {
 				return
 			}
 			var last time.Time
+			var history []primaryEvent
 			matches := 0
 			for _, l := range s.cycles {
 				if l.drive != "" && (!strings.HasPrefix(lowerPath(x.Image), lowerPath(l.drive)+"\\") || !strings.HasPrefix(lowerPath(d.File), lowerPath(l.drive)+"\\")) {
@@ -158,11 +166,12 @@ func (s *Scan) linkCleanup(contacts []gameContact, events []Event) {
 				}
 				if strings.EqualFold(l.first.name, basename(x.Image)) && strings.EqualFold(l.last.name, basename(d.File)) && l.last.at.Sub(parseTime(d.When)).Abs() <= 2*time.Second && !parseTime(x.When).Before(l.first.at) && !l.last.at.Before(parseTime(a.When)) {
 					last = l.last.at
+					history = l.history
 					matches++
 				}
 			}
 			if matches == 1 {
-				s.add(Evidence{Time: d.When, Rule: "contact-removed", Facts: []observation{sysFact(a, "thread", x.Image), obs("USN", "ntfs", "delete", basename(d.File), stamp(last))}, basis: usnContact, Run: g.Record, Source: "USN + Sysmon 1, 8, 23/26", Tag: "cleanup", Title: "После создания потока в игре другой процесс удалил переименованный файл", Fact: basename(x.Image) + " → " + basename(d.File) + " · SHA-256 " + x.Hash + " · " + sysref(a) + " · " + sysref(d), Kind: "review", Alternative: "Возможна замена оверлея или карантин. В USN совпадают имена и время, каталог файла не установлен."})
+				s.add(Evidence{History: append(processHistory(x), history...), Time: d.When, Rule: "contact-removed", Facts: []observation{sysFact(a, "thread", x.Image), obs("USN", "ntfs", "delete", basename(d.File), stamp(last))}, basis: usnContact, Run: g.Record, Source: "USN + Sysmon 1, 8, 23/26", Tag: "cleanup", Title: "После создания потока в игре другой процесс удалил переименованный файл", Fact: basename(x.Image) + " → " + basename(d.File) + " · SHA-256 " + x.Hash + " · " + sysref(a) + " · " + sysref(d), Kind: "review", Alternative: "Возможна замена оверлея или карантин. В USN совпадают имена и время, каталог файла не установлен."})
 				reported[x.Hash] = true
 				break
 			}

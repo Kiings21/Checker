@@ -138,6 +138,7 @@ func (s *Scan) chain(events []Event, missing deleteIndex) {
 		}
 		var record int64
 		var facts []observation
+		var history []primaryEvent
 		rule := ""
 		basis := single
 		lifetime := windows[v.TargetGuid]
@@ -149,6 +150,7 @@ func (s *Scan) chain(events []Event, missing deleteIndex) {
 			memory := s.req.Memory && s.memoryLink(v) && lifetime.stop.ID == 0 && v.PID == s.livePID && v.PID == lifetime.start.PID && strings.EqualFold(s.liveName, v.Target) && !s.liveStart.IsZero() && parseTime(lifetime.start.When).Sub(s.liveStart).Abs() <= 3*time.Second
 			if validSource && (pca || memory) {
 				basis = processContact
+				history = processHistory(src)
 				rule = "contact-pca"
 				other := obs("PCA", "registry", "presence", basename(v.Image), "")
 				if memory {
@@ -158,7 +160,7 @@ func (s *Scan) chain(events []Event, missing deleteIndex) {
 				facts = []observation{sysFact(v, "thread", v.Image), other}
 			}
 		}
-		s.add(Evidence{Run: record, Rule: rule, Facts: facts, basis: basis, Time: v.When, Source: fmt.Sprintf("Sysmon 8 №%d + 10 №%d", v.Record, x.Record), Title: "Право записи и создание потока в игре", Fact: basename(v.Image) + " · " + v.Guid + " → " + v.TargetGuid + why, Alternative: "Оверлей, отладчик или средство защиты. Сопоставьте источник со сборкой и временем сеанса.", Kind: kind})
+		s.add(Evidence{History: history, Run: record, Rule: rule, Facts: facts, basis: basis, Time: v.When, Source: fmt.Sprintf("Sysmon 8 №%d + 10 №%d", v.Record, x.Record), Title: "Право записи и создание потока в игре", Fact: basename(v.Image) + " · " + v.Guid + " → " + v.TargetGuid + why, Alternative: "Оверлей, отладчик или средство защиты. Сопоставьте источник со сборкой и временем сеанса.", Kind: kind})
 	}
 }
 func parseTime(v string) time.Time { x, _ := time.Parse(time.RFC3339, v); return x }

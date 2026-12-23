@@ -60,3 +60,36 @@ func (r *Report) tally() {
 	}
 	r.Coverage = c
 }
+
+// A running scan has no final denominator. Publish a copy of the totals and
+// a few redacted names. Never expose the scanner's mutable source slice.
+type liveCoverage struct {
+	Read, Partial, Unavailable int
+	Gaps                       []string
+}
+
+func (s *Scan) previewCoverage() liveCoverage {
+	var c liveCoverage
+	var redacted Report
+	for _, v := range s.r.Sources {
+		switch {
+		case v.State == notApplicable:
+			continue
+		case v.State == partial:
+			c.Partial++
+		case v.State == unavailable || !v.OK:
+			c.Unavailable++
+		default:
+			c.Read++
+			continue
+		}
+		if len(redacted.Sources) < 5 {
+			redacted.Sources = append(redacted.Sources, Source{Name: v.Name})
+		}
+	}
+	redacted.hideIdentifiers()
+	for _, v := range redacted.Sources {
+		c.Gaps = append(c.Gaps, v.Name)
+	}
+	return c
+}

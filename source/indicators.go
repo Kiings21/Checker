@@ -107,7 +107,7 @@ func (s *Scan) relatedRemoval(x, v Event, h string, game Event, after bool) {
 		kind = "review"
 		c.review = true
 	}
-	s.add(Evidence{Run: game.Record, Time: v.When, Source: sysref(x) + " + " + sysref(v), Title: action, Fact: fmt.Sprintf("%s · %s · %s · SHA-256 %s", basename(v.File), basename(game.Image), detail, h), Alternative: "Путь и хеш совпали. Обновление, карантин и временные файлы могут объяснить удаление. Требуется сверка с сеансом.", Kind: kind})
+	s.add(Evidence{Facts: []observation{sysFact(v, "delete", v.File)}, Run: game.Record, Time: v.When, Source: sysref(x) + " + " + sysref(v), Title: action, Fact: fmt.Sprintf("%s · %s · %s · SHA-256 %s", basename(v.File), basename(game.Image), detail, h), Alternative: "Путь и хеш совпали. Обновление, карантин и временные файлы могут объяснить удаление. Требуется сверка с сеансом.", Kind: kind})
 }
 
 func writeAccess(value string) bool {

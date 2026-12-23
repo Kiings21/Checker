@@ -39,13 +39,13 @@ const motion=(()=>{
   if(!enabled())return
   const numbers=[]
   root.querySelectorAll('.metric').forEach((el,i)=>{
-   animate(el,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],420,50*i)
+   animate(el,[{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],180,12*i)
    const number=el.querySelector('.number'),value=number.textContent
    const m=value.match(/^(\d+)(\/\d+)?$/)
    if(!m||!Number(m[1]))return
    // Leave the accessible label, the denominator and elapsed times intact.
    number.setAttribute('aria-label',value)
-   numbers.push({number,value,target:Number(m[1]),suffix:m[2]||'',delay:50*i})
+   numbers.push({number,value,target:Number(m[1]),suffix:m[2]||'',delay:12*i})
   })
   if(!numbers.length)return
   const start=performance.now()
@@ -58,17 +58,17 @@ const motion=(()=>{
   function frame(now){
    if(!root.isConnected||!enabled())return finishCount()
    for(const {number,target,suffix,delay} of numbers){
-    const t=Math.min(1,Math.max(0,(now-start-delay)/600))
+    const t=Math.min(1,Math.max(0,(now-start-delay)/200))
     const text=Math.round(target*(1-(1-t)**3))+suffix
     if(number.textContent!==text)number.textContent=text
    }
-   if(now-start<600+numbers.at(-1).delay)id=requestAnimationFrame(frame)
+   if(now-start<200+numbers.at(-1).delay)id=requestAnimationFrame(frame)
    else finishCount()
   }
   frame(start)
  }
  sync()
- const detail=el=>animate(el,[{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'none'}],240,60)
+ const detail=el=>animate(el,[{opacity:0,transform:'translateX(12px)'},{opacity:1,transform:'none'}],160,20)
  function outgoing(el,side){
   first('.departing')?.remove()
   if(!el||!enabled())return
@@ -103,18 +103,18 @@ const motion=(()=>{
   if(!to||!from||!to.width||!from.width)return
   const dx=from.x-to.x+(from.width-to.width)/2,dy=from.y-to.y
   if(!dx&&!dy&&from.width===to.width)return
-  animate(el,[{transform:`translate(${dx}px,${dy}px) scaleX(${from.width/to.width})`},{transform:'none'}],240,0,{pseudoElement:'::before'})
+  animate(el,[{transform:`translate(${dx}px,${dy}px) scaleX(${from.width/to.width})`},{transform:'none'}],200,0,{pseudoElement:'::before'})
  }
  function graph(){
   const root=first('.diagram')
   if(!root||!enabled())return
   const origin='translate(-50%,-50%)'
   root.querySelectorAll('.node').forEach((el,i)=>{
-   animate(el,[{opacity:0,transform:origin+' scale(.85)'},{opacity:1,transform:origin}],260,i?240+(i-1)*80:0)
+   animate(el,[{opacity:0,transform:origin+' scale(.85)'},{opacity:1,transform:origin}],150,i?50+(i-1)*12:0)
   })
   root.querySelectorAll(':scope>svg path').forEach((path,i)=>{
    path.style.strokeDasharray='1'
-   const job=animate(path,[{strokeDashoffset:1},{strokeDashoffset:0}],450,80+i*80,{easing:quart})
+   const job=animate(path,[{strokeDashoffset:1},{strokeDashoffset:0}],200,20+i*12,{easing:quart})
    const clear=()=>path.style.removeProperty('stroke-dasharray')
    if(job)job.finished.then(clear,clear)
    else clear()
@@ -137,10 +137,10 @@ const motion=(()=>{
    root.classList.add('entering')
    const title=root.firstElementChild.firstElementChild
    const enter=[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}]
-   animate(title,enter,280)
-   for(const el of Array.from(title.parentNode.children).slice(1))animate(el,enter,280,40)
+   animate(title,enter,180)
+   for(const el of Array.from(title.parentNode.children).slice(1))animate(el,enter,180,20)
    metrics(root)
-   animate(first('.meter'),[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],700,40,{easing:quart})
+   animate(first('.meter'),[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],220,40,{easing:quart})
   }else root.classList.remove('entering')
   if(swapped){
    const panel=first('.split .panel')
@@ -154,13 +154,13 @@ const motion=(()=>{
    if(to.top>innerHeight||to.bottom<0)return
    if(from){
     if(from.y!==to.y&&Math.abs(from.y-to.y)<innerHeight)
-     animate(el,[{transform:`translateY(${from.y-to.y}px)`},{transform:'none'}],240)
-   }else if(i<8)animate(el,[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],260,40+i*32)
+     animate(el,[{transform:`translateY(${from.y-to.y}px)`},{transform:'none'}],200)
+   }else if(i<8)animate(el,[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],120,8*i)
   })
  }
  function zoom(el,x,y,from,to){
   for(const job of el.getAnimations())job.cancel()
-  animate(el,[{transform:`translate(${x}px,${y}px) scale(${from})`},{transform:`scale(${to})`}],260,0,{easing:quart})
+  animate(el,[{transform:`translate(${x}px,${y}px) scale(${from})`},{transform:`scale(${to})`}],200,0,{easing:quart})
  }
  function copied(el){
   if(!el?.matches('button'))return

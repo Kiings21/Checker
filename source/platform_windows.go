@@ -692,7 +692,7 @@ func (s *Scan) traces(events []Event) {
 				s.activeSources = map[string]bool{}
 			}
 			s.activeSources[strings.ToLower(v.Image)] = true
-			s.add(Evidence{Time: v.When, Source: fmt.Sprintf("Sysmon %d · №%d + PCA + диск", v.ID, v.Record), Title: "Нет файла процесса, обращавшегося к игре", Fact: filepath.Base(v.Image) + " · источник " + v.Guid + " · цель " + v.TargetGuid + " · отсутствие проверено " + now(), Alternative: "Возможны перенос, обновление оверлея и удаление программы. PCA не устанавливает причину или время исчезновения.", Kind: "info"})
+			s.add(Evidence{Facts: []observation{obs("Проверка пути", "filesystem", "path-missing", filepath.Base(v.Image), now())}, Time: v.When, Source: fmt.Sprintf("Sysmon %d · №%d + PCA + диск", v.ID, v.Record), Title: "Нет файла процесса, обращавшегося к игре", Fact: filepath.Base(v.Image) + " · источник " + v.Guid + " · цель " + v.TargetGuid + " · отсутствие проверено " + now(), Alternative: "Возможны перенос, обновление оверлея и удаление программы. PCA не устанавливает причину или время исчезновения.", Kind: "info"})
 		}
 	}
 	s.counted("Контекст PCA", fmt.Sprintf("Связанных с игрой путей %d · сопоставлены с реестром и диском", reviewed), reviewed, full)

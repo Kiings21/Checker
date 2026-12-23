@@ -64,7 +64,7 @@ func (s *Scan) registryRemoval(contacts []gameContact, events []Event, reported 
 			}
 			src := l.source + " + диск + " + sysref(a) + " + " + sysref(d)
 			fact := basename(x.Image) + " · удалён " + basename(d.File) + " · SHA-256 " + x.Hash
-			s.add(Evidence{Rule: "contact-registry", Facts: []observation{sysFact(a, "thread", x.Image), obs(l.source, "registry", "activity", basename(l.path), stamp(l.at))}, basis: registryContact, Run: g.Record, Time: d.When, Source: src, Tag: "cleanup", Kind: "review", Title: "После обращения к игре удалён файл с тем же хешем под другим именем", Fact: fact, Alternative: "Исходный путь отсутствует. Удалена могла быть отдельная копия при обновлении оверлея. Переименование не установлено."})
+			s.add(Evidence{History: processHistory(x), Rule: "contact-registry", Facts: []observation{sysFact(a, "thread", x.Image), obs(l.source, "registry", "activity", basename(l.path), stamp(l.at))}, basis: registryContact, Run: g.Record, Time: d.When, Source: src, Tag: "cleanup", Kind: "review", Title: "После обращения к игре удалён файл с тем же хешем под другим именем", Fact: fact, Alternative: "Исходный путь отсутствует. Удалена могла быть отдельная копия при обновлении оверлея. Переименование не установлено."})
 			card := s.dossier(x.Image, x.Hash)
 			card.review = true
 			card.note(d.When, src, "Удаление совпадающего содержимого под другим именем", d.File)

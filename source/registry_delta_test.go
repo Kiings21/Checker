@@ -211,7 +211,7 @@ func TestRegImport(t *testing.T) {
 				r.Registry = nil
 			case "legacy":
 				r.Registry.Changes = nil
-				r.Build = stableBuild
+				asLegacy(&r, stableBuild)
 			case "partial":
 				r = regFixture("mui").r
 				r.Registry.LogPartial = true
@@ -351,9 +351,9 @@ func TestRegistryImportConsistency(t *testing.T) {
 				r = regFixture("mui").r
 				r.Evidence[0].Facts[1].Source = "Sysmon 12 · MUICache №2"
 			case "previous-patch":
-				r.Build = "1.1.1"
+				asLegacy(&r, "1.1.1")
 			case "legacy-patch":
-				r.Build = registryBuild
+				asLegacy(&r, registryBuild)
 			case "future-time":
 				r.Evidence[0].Facts[2].Start = stamp(time.Now().Add(time.Hour))
 			}

@@ -77,6 +77,8 @@ func TestUIHarness(t *testing.T) {
 			s.timeline()
 			return
 		}
+		s.source("Доступный источник", "", true)
+		s.availability("Security", "Недостаточно прав", unavailable)
 		s.step("Сопоставление переименований NTFS", 50)
 		ctx, cancel := context.WithTimeout(s.ctx, 10*time.Second)
 		defer cancel()

@@ -35,6 +35,7 @@ type Request struct {
 	FirmwareHash                      string
 }
 type Evidence struct {
+	History                                      []primaryEvent `json:",omitempty"`
 	Rule                                         string
 	ObservedAt                                   string
 	TimeInferred                                 bool
@@ -63,6 +64,7 @@ type Module struct {
 }
 type Stats struct{ Files, Bytes, Regions, Headers, Snapshots, Events, Retried, Executables, Signatures, Trusted int64 }
 type Report struct {
+	Schema       int `json:"schema_version,omitempty"`
 	Engine       string
 	Chain        []record
 	Outcome      string
@@ -176,6 +178,9 @@ func (s *Scan) add(e Evidence) {
 		s.seen = map[string]bool{}
 	}
 	key := fmt.Sprint(e.Run, "|", e.basis, "|") + e.Kind + "|" + e.Source + "|" + e.Title + "|" + e.Fact
+	for _, p := range e.History {
+		key += "|" + p.Key + "/" + p.Record
+	}
 	if s.seen[key] {
 		return
 	}
@@ -205,6 +210,9 @@ func (s *Scan) add(e Evidence) {
 	s.r.Evidence = append(s.r.Evidence, e)
 }
 func (r *Report) finish(cancel bool) {
+	if r.Schema == 0 {
+		r.Schema = 2
+	}
 	r.Cancelled = cancel
 	r.End = now()
 	r.Build = build

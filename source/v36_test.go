@@ -205,7 +205,7 @@ func Test36Volumes(t *testing.T) {
 			g := Event{ID: 1, Record: 2, When: stamp(at(2)), Guid: "b", Image: "GTA5.exe"}
 			a := Event{ID: 8, Record: 3, When: stamp(at(3)), Guid: "a", Image: x.Image, Target: g.Image, TargetGuid: "b"}
 			d := Event{ID: 26, Record: 4, When: stamp(at(6)), Guid: "c", Image: "helper.exe", File: `D:\Users\private\y.exe`, Hash: h}
-			seq := []change{{7, usnCreate, "x.exe", at(0)}, {7, usnOld, "x.exe", at(4)}, {7, usnNew, "y.exe", at(5)}, {7, usnDelete, "y.exe", at(6)}}
+			seq := []change{{1, 7, usnCreate, "x.exe", at(0)}, {2, 7, usnOld, "x.exe", at(4)}, {3, 7, usnNew, "y.exe", at(5)}, {4, 7, usnDelete, "y.exe", at(6)}}
 			switch disk {
 			case "split":
 				s.volumeLifetimes("C:", seq[:2], time.Now())

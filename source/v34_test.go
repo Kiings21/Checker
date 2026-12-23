@@ -38,7 +38,7 @@ func Test34Lifecycle(t *testing.T) {
 			g := Event{ID: 1, Record: 2, When: stamp(at(2)), Guid: "B", Image: "GTA5.exe"}
 			a := Event{ID: 8, Record: 3, When: stamp(at(3)), Guid: "A", Image: x.Image, Target: g.Image, TargetGuid: "B"}
 			d := Event{ID: 26, Record: 4, When: stamp(at(6)), Guid: "C", Image: "helper.exe", File: `C:\Users\private\y.exe`, Hash: h}
-			seq := []change{{7, usnCreate, "x.exe", at(0)}, {7, usnOld, "x.exe", at(4)}, {7, usnNew, "y.exe", at(5)}, {7, usnDelete, "y.exe", at(6)}}
+			seq := []change{{1, 7, usnCreate, "x.exe", at(0)}, {2, 7, usnOld, "x.exe", at(4)}, {3, 7, usnNew, "y.exe", at(5)}, {4, 7, usnDelete, "y.exe", at(6)}}
 			switch variant {
 			case "same":
 				d.Guid = x.Guid
@@ -81,7 +81,7 @@ func Test34Burst(t *testing.T) {
 	s := automaticSample()
 	var rows []change
 	for i := 1; i <= 12; i++ {
-		rows = append(rows, change{uint64(i), usnDelete, "update.dll", time.Now().Add(-time.Minute)})
+		rows = append(rows, change{0, uint64(i), usnDelete, "update.dll", time.Now().Add(-time.Minute)})
 	}
 	s.lifetimes(rows, time.Now())
 	if len(s.r.Evidence) != 1 || s.r.Evidence[0].Kind != "info" {
@@ -246,7 +246,7 @@ func Test34Limits(t *testing.T) {
 	var seq []change
 	at := time.Now().Add(-time.Minute)
 	for i := uint64(1); i <= 129; i++ {
-		seq = append(seq, change{i, usnCreate, "a.exe", at}, change{i, usnOld, "a.exe", at}, change{i, usnNew, "b.exe", at}, change{i, usnDelete, "b.exe", at})
+		seq = append(seq, change{1, i, usnCreate, "a.exe", at}, change{2, i, usnOld, "a.exe", at}, change{3, i, usnNew, "b.exe", at}, change{4, i, usnDelete, "b.exe", at})
 	}
 	s.lifetimes(seq, time.Now())
 	if !s.r.Limited || len(s.cycles) != 128 {

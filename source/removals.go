@@ -79,7 +79,7 @@ func (s *Scan) preGameRemovals(events, games []Event) {
 			}
 			c := s.dossier(v.File, v.Hash)
 			c.note(v.When, sysref(v), "Самоудаление до старта "+basename(g.Image), v.File)
-			s.add(Evidence{Time: v.When, Source: sysref(start) + " + " + sysref(v), Tag: "cleanup", Title: "Самоудаление перед запуском игры", Fact: basename(v.File) + " · SHA-256 " + v.Hash + " · запуск игры " + sysref(g), Alternative: "Программа удалила собственный файл. Так могут работать установщики. Связь с игрой по времени не устанавливает вмешательство.", Kind: "info"})
+			s.add(Evidence{Facts: []observation{sysFact(start, "process-start", start.Image), sysFact(v, "delete", v.File)}, Time: v.When, Source: sysref(start) + " + " + sysref(v), Tag: "cleanup", Title: "Самоудаление перед запуском игры", Fact: basename(v.File) + " · SHA-256 " + v.Hash + " · запуск игры " + sysref(g), Alternative: "Программа удалила собственный файл. Так могут работать установщики. Связь с игрой по времени не устанавливает вмешательство.", Kind: "info"})
 			delete(starts, v.Guid)
 			break
 		}

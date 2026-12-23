@@ -41,6 +41,9 @@ func (r *Report) hideIdentifiers() {
 		e.Title = clean(e.Title)
 		e.Source = clean(e.Source)
 		e.Alternative = clean(e.Alternative)
+		for j := range e.History {
+			e.History[j].Object = clean(e.History[j].Object)
+		}
 		for j := range e.Facts {
 			f := &e.Facts[j]
 			f.Source = clean(f.Source)
